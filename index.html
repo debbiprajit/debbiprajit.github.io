@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Biprajit Deb, mechanical engineer</title>
+<meta name="description" content="Mechanical engineering student at VIT Vellore and COO of Pravega Racing, VIT's Formula Student team. Looking for roles in analytics, strategy and finance.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&display=swap" rel="stylesheet">
+<style>
+  /*
+    HOW TO EDIT THIS PAGE
+    - Anything shown on the page inside a blue dashed box [like this] is a gap for you to fill in.
+      Search this file for class="todo" to find them all.
+    - Replace YOUR-LINKEDIN-URL and YOUR-EMAIL (search for them) with your real details.
+    - Upload your resume next to this file, named exactly: resume.pdf
+    - Optional: upload a photo of the car next to this file, named exactly: car.jpg
+  */
+  :root {
+    --paper: #F3F5F4;
+    --sheet: #FCFDFC;
+    --ink: #1B2732;
+    --muted: #55636E;
+    --line: #B3BEC5;
+    --blue: #2347B5;
+    --blue-wash: #E2E9F8;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: "Archivo", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    font-size: 1.0625rem;
+    line-height: 1.55;
+  }
+  a { color: var(--blue); text-underline-offset: .18em; text-decoration-thickness: 1px; }
+  a:hover { text-decoration-thickness: 2px; }
+  :focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; border-radius: 2px; }
+  img { max-width: 100%; display: block; }
+
+  .wrap { max-width: 68rem; margin: 0 auto; padding-left: 1.5rem; padding-right: 1.5rem; }
+
+  /* Gaps to fill in */
+  .todo {
+    background: var(--blue-wash);
+    outline: 1px dashed var(--blue);
+    outline-offset: 1px;
+    padding: 0 .25em;
+    color: var(--ink);
+  }
+
+  /* ---------- Hero ---------- */
+  .hero { padding-top: clamp(3rem, 9vw, 7rem); padding-bottom: clamp(2.5rem, 6vw, 4.5rem); }
+  .name {
+    margin: 0;
+    font-size: clamp(2.6rem, 9.5vw, 7.25rem);
+    line-height: .95;
+    font-weight: 800;
+    font-stretch: 125%;
+    letter-spacing: -.01em;
+    animation: stretch 1.2s cubic-bezier(.2, .7, .1, 1) .15s both;
+  }
+  @keyframes stretch { from { font-stretch: 62%; } to { font-stretch: 125%; } }
+
+  .hero-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    gap: 2.5rem 3.5rem;
+    align-items: end;
+    margin-top: clamp(1.75rem, 4vw, 3rem);
+  }
+  .lede { margin: 0 0 1.75rem; font-size: 1.2rem; line-height: 1.5; max-width: 34rem; }
+  .actions { display: flex; flex-wrap: wrap; gap: .6rem; }
+  .btn {
+    display: inline-block;
+    padding: .65rem 1.1rem;
+    border: 1.5px solid var(--ink);
+    border-radius: 3px;
+    color: var(--ink);
+    text-decoration: none;
+    font-weight: 600;
+    font-size: 1rem;
+  }
+  .btn:hover { background: var(--sheet); }
+  .btn.primary { background: var(--blue); border-color: var(--blue); color: #fff; }
+  .btn.primary:hover { background: #1B3893; border-color: #1B3893; }
+
+  /* Title block, like the corner of an engineering drawing */
+  .tb {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 1px;
+    background: var(--line);
+    border: 1.5px solid var(--ink);
+  }
+  .tb > div { background: var(--sheet); padding: .55rem .8rem .7rem; }
+  .tb .c2 { grid-column: span 2; }
+  .tb .c3 { grid-column: span 3; }
+  .tb .k { display: block; font-size: .78rem; color: var(--muted); }
+  .tb .v { display: block; font-weight: 600; font-size: 1rem; line-height: 1.35; }
+
+  /* Optional car photo */
+  .photo { margin: 0 auto; }
+  .photo img { width: 100%; aspect-ratio: 16 / 7; object-fit: cover; border: 1.5px solid var(--ink); }
+
+  /* ---------- Sections ---------- */
+  .block { padding-top: clamp(3rem, 7vw, 5rem); }
+  h2 {
+    margin: 0 0 1rem;
+    font-size: clamp(1.6rem, 3.4vw, 2.3rem);
+    font-weight: 800;
+    font-stretch: 125%;
+    line-height: 1.1;
+  }
+
+  .project {
+    display: grid;
+    grid-template-columns: minmax(0, 4fr) minmax(0, 7fr);
+    gap: 1rem 3rem;
+    padding: 2rem 0;
+    border-top: 1px solid var(--line);
+  }
+  .project:last-child { border-bottom: 1px solid var(--line); }
+  .project h3 {
+    margin: 0 0 .4rem;
+    font-size: 1.3rem;
+    line-height: 1.25;
+    font-weight: 700;
+    font-stretch: 112%;
+  }
+  .meta { margin: 0; color: var(--muted); font-size: .95rem; }
+  .p-body { display: grid; grid-template-columns: 7rem minmax(0, 1fr); gap: .75rem 1.25rem; margin: 0; }
+  .p-body dt { color: var(--muted); font-size: .92rem; padding-top: .12rem; }
+  .p-body dd { margin: 0; max-width: 60ch; }
+
+  .timeline { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+  .timeline li {
+    display: grid;
+    grid-template-columns: 10rem minmax(0, 1fr);
+    gap: .25rem 2rem;
+    padding: 1.25rem 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .when { color: var(--muted); font-size: .95rem; padding-top: .15rem; }
+  .timeline h3 { margin: 0; font-size: 1.1rem; font-weight: 700; }
+  .timeline p { margin: .2rem 0 0; max-width: 60ch; }
+
+  .plain { margin: 0; padding-left: 1.2rem; }
+  .plain li { margin: .35rem 0; max-width: 62ch; }
+
+  /* ---------- Footer ---------- */
+  .foot { padding-top: clamp(3.5rem, 8vw, 6rem); padding-bottom: 3rem; }
+  .foot p { margin: 0 0 1.25rem; max-width: 40rem; }
+  .rev { color: var(--muted); font-size: .9rem; margin-top: 3rem !important; }
+
+  /* ---------- Phones ---------- */
+  @media (max-width: 760px) {
+    body { font-size: 1rem; }
+    .hero-grid { grid-template-columns: 1fr; }
+    .lede { font-size: 1.1rem; }
+    .tb { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .tb .c2, .tb .c3, .tb > div:last-child { grid-column: span 2; }
+    .photo img { aspect-ratio: 4 / 3; }
+    .project { grid-template-columns: 1fr; }
+    .p-body { grid-template-columns: 1fr; gap: .15rem; }
+    .p-body dd { margin-bottom: .8rem; }
+    .timeline li { grid-template-columns: 1fr; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .name { animation: none; }
+  }
+</style>
+</head>
+<body>
+
+<header class="hero wrap">
+  <h1 class="name">Biprajit Deb</h1>
+  <div class="hero-grid">
+    <div>
+      <p class="lede">I study mechanical engineering at VIT Vellore. I run operations for Pravega Racing, our Formula Student team, and build the systems that let us make decisions from data.</p>
+      <nav class="actions" aria-label="Resume and contact">
+        <a class="btn primary" href="resume.pdf">Download resume</a>
+        <a class="btn" href="YOUR-LINKEDIN-URL">LinkedIn</a>
+        <a class="btn" href="mailto:YOUR-EMAIL">Email me</a>
+      </nav>
+    </div>
+    <div class="tb" aria-label="Summary">
+      <div class="c2"><span class="k">Discipline</span><span class="v">B.Tech, Mechanical Engineering</span></div>
+      <div><span class="k">Institution</span><span class="v">VIT Vellore</span></div>
+      <div><span class="k">Graduating</span><span class="v">2027</span></div>
+      <div class="c2"><span class="k">Current role</span><span class="v">COO, Pravega Racing</span></div>
+      <div class="c2"><span class="k">Based in</span><span class="v">Vellore, Tamil Nadu</span></div>
+      <div class="c3"><span class="k">Looking for</span><span class="v">Roles where engineering problems meet analytics, strategy and finance</span></div>
+      <div><span class="k">Revision</span><span class="v">A, Nov 2026</span></div>
+    </div>
+  </div>
+</header>
+
+<!-- This photo only appears once you upload a file named car.jpg next to index.html -->
+<figure class="photo wrap" id="photo">
+  <img src="car.jpg" alt="Pravega Racing's Formula Student car" onerror="document.getElementById('photo').remove()">
+</figure>
+
+<section class="wrap block" aria-labelledby="work-h">
+  <h2 id="work-h">Selected work</h2>
+
+  <article class="project">
+    <div>
+      <h3>Running operations for a Formula Student team</h3>
+      <p class="meta">Chief Operating Officer, Pravega Racing, 2025 to now</p>
+    </div>
+    <dl class="p-body">
+      <dt>The problem</dt>
+      <dd>A Formula Student team works like a small company. A student team has to design, fund and build a race car on a limited budget and get it to competition on a fixed date.</dd>
+      <dt>What I did</dt>
+      <dd><span class="todo">[What you own as COO, e.g. schedules, budget, sponsors, logistics. Add team size and the budget you manage.]</span></dd>
+      <dt>Result</dt>
+      <dd><span class="todo">[One result with a number: money raised, sponsors signed, time saved, competition result.]</span></dd>
+    </dl>
+  </article>
+
+  <article class="project">
+    <div>
+      <h3>Cooling and aerodynamics as one problem</h3>
+      <p class="meta">B.Tech Project-I, VIT, 2026. With Devraj Roy and Gourang Vij, guided by Prof. Joel J.</p>
+    </div>
+    <dl class="p-body">
+      <dt>The problem</dt>
+      <dd>On a race car, cooling and aerodynamics pull against each other. The radiator needs airflow to keep the engine cool, and that airflow costs drag.</dd>
+      <dt>What I did</dt>
+      <dd>Optimised the cooling system's thermal and aerodynamic performance together, looking for the best balance between engine cooling and drag. <span class="todo">[Add the tools and analysis you used.]</span></dd>
+      <dt>Result</dt>
+      <dd><span class="todo">[The outcome in numbers, e.g. temperature margin gained or drag reduced.]</span></dd>
+    </dl>
+  </article>
+
+  <article class="project">
+    <div>
+      <h3>A data system for the car</h3>
+      <p class="meta">Pravega Racing, 2026, in progress</p>
+    </div>
+    <dl class="p-body">
+      <dt>The problem</dt>
+      <dd>Without logged data, decisions about car set-up and driving come down to how the car feels to the driver.</dd>
+      <dt>What I did</dt>
+      <dd>I'm building the car's data acquisition system. It uses a RaceCapture Pro MK4 logger with GPS and an IMU, connected to the PE3 8400 engine ECU, and an ESP32 node reading four damper potentiometers. Steering angle and brake pressure sensors are being added. I'm also designing the driver's dash: a 3.5-inch Nextion screen driven by the ESP32 that shows gear, RPM, coolant temperature and fan status.</dd>
+      <dt>Result</dt>
+      <dd><span class="todo">[What the data showed or changed, once you have it.]</span></dd>
+    </dl>
+  </article>
+
+  <article class="project">
+    <div>
+      <h3>Impact attenuator testing under a new rule</h3>
+      <p class="meta">Pravega Racing, Formula Bharat 2027</p>
+    </div>
+    <dl class="p-body">
+      <dt>The problem</dt>
+      <dd>For Formula Bharat 2027, teams have to run their own steel-to-aluminium adhesive lap shear tests for the impact attenuator report. The person who owned our report left the project partway through.</dd>
+      <dt>What I did</dt>
+      <dd>Took over the report and the lap shear testing behind it, and revised the submission until it met the rules.</dd>
+      <dt>Result</dt>
+      <dd>The report was approved.</dd>
+    </dl>
+  </article>
+</section>
+
+<section class="wrap block" aria-labelledby="exp-h">
+  <h2 id="exp-h">Experience</h2>
+  <ol class="timeline">
+    <li>
+      <span class="when">2025 to now</span>
+      <div>
+        <h3>Chief Operating Officer, Pravega Racing</h3>
+        <p>VIT Vellore's Formula Student team.</p>
+      </div>
+    </li>
+    <li>
+      <span class="when">Summer 2025</span>
+      <div>
+        <h3>Intern, ZF Rane Automotive</h3>
+        <p>Chennai. <span class="todo">[One line on what you worked on and what came of it.]</span></p>
+      </div>
+    </li>
+    <li>
+      <span class="when">2024 to now</span>
+      <div>
+        <h3>Senior Powertrain Engineer, Pravega Racing</h3>
+        <p>Also worked on cooling for Pravega Ojas Racing, VIT's electric team.</p>
+      </div>
+    </li>
+    <li>
+      <span class="when">Graduating 2027</span>
+      <div>
+        <h3>B.Tech, Mechanical Engineering, VIT Vellore</h3>
+        <p>Programme Representative for the School of Mechanical Engineering.</p>
+      </div>
+    </li>
+  </ol>
+</section>
+
+<section class="wrap block" aria-labelledby="rec-h">
+  <h2 id="rec-h">Recognition</h2>
+  <ul class="plain">
+    <li>VIT Achievers Certificate for representing the college at national-level competitions.</li>
+    <li>Scholarship covering 25% of fees for the full B.Tech.</li>
+  </ul>
+</section>
+
+<footer class="wrap foot" aria-labelledby="contact-h">
+  <h2 id="contact-h">Get in touch</h2>
+  <p>Email is the quickest way to reach me: <a href="mailto:YOUR-EMAIL"><span class="todo">YOUR-EMAIL</span></a></p>
+  <p><a href="YOUR-LINKEDIN-URL">LinkedIn</a> and <a href="resume.pdf">resume (PDF)</a></p>
+  <p class="rev">Revision A, November 2026</p>
+</footer>
+
+</body>
+</html>
