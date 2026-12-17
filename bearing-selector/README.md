@@ -13,6 +13,8 @@ Pages:
 - `index.html` — uniform shaft selector: minimal inputs (diameter, length, speed, rotor core mass).
 - `stepped.html` — stepped shaft designer: enter each step (coupling end, bearing seats, core seat, shoulders) with diameter, length, fillet radius and keyseat. The tool chooses which seats get bearings, selects SKF bearings and checks every shoulder and keyseat for fatigue (Peterson fillet factors raised 15 %, Neuber notch sensitivity), plus critical speed, deflection, bearing life and assembly (can each bearing be slid onto its seat).
 
+Both pages have a Uniform / Stepped switch at the top of the calculator, and both report the loads on every unsupported region (overhangs and spans) plus the maximum radial load and attached mass the drive-end extension can take with the designed bearings.
+
 `engine.js` is the shared calculation engine (also runs in a Web Worker). Default shaft material: SS 420 (EN 1.4021) +QT700.
 
 Verify final selections with SKF Bearing Select and a detailed rotordynamic analysis before release.

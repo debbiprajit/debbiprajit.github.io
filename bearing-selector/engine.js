@@ -229,7 +229,7 @@ function eigs(U, M, n, nm) {
 
 /* --------------- finite element rotor model --------------- */
 function buildMesh(M, pos, hmax) {
-  const pts = [0, M.L, M.xload, M.E, M.xs1, M.xs2, ...pos, ...(M.segs ? M.segs.map(g => g.x1) : [])].filter(v => v >= 0 && v <= M.L).sort((a, b) => a - b);
+  const pts = [0, M.L, M.xload, M.E, M.xs1, M.xs2, ...(M.xF != null ? [M.xF] : []), ...pos, ...(M.segs ? M.segs.map(g => g.x1) : [])].filter(v => v >= 0 && v <= M.L).sort((a, b) => a - b);
   const key = [];
   for (const p of pts) if (!key.length || p - key[key.length - 1] > 1e-6) key.push(p);
   const x = [key[0]];
@@ -274,7 +274,7 @@ function feModel(M, pos, kb, opt) {
   Ma[2 * iL * W] += M.mAtt;
   Ma[(2 * iL + 1) * W] += M.mAtt * (3 * (1.1 * dAt(M.xload)) ** 2 + M.E ** 2) / 12;
   if (!vert) fG[2 * iL] += M.mAtt * g0;
-  fX[2 * iL] += M.Fext; fB[2 * iL] += M.FubA;
+  fX[2 * (M.xF != null ? near(M.xF) : iL)] += M.Fext; fB[2 * iL] += M.FubA;
   // bearings (radial springs)
   const bn = pos.map(p => near(p));
   bn.forEach((i, k) => { Ka[2 * i * W] += kb[k]; });
@@ -745,11 +745,90 @@ function detail(M, ev, rec) {
     return { x: p * 1000, fromNDE: (M.L - p) * 1000, role: sel.roles[i], chosen: c && strip(c), tried: pk.tried.map(strip),
       R: ev.R[i], th: ev.th[i], k: ev.kb[i] };
   });
-  return { n: ev.n, feasible: ev.feasible, fails: ev.fails, pos: ev.pos.map(p => p * 1000), arrangement: sel.text, config: sel.name,
+  const regions = regionLoads(M, ev, defl), cap = capacity(M, ev);
+  return { regions, cap, n: ev.n, feasible: ev.feasible, fails: ev.fails, pos: ev.pos.map(p => p * 1000), arrangement: sel.text, config: sel.name,
     Fpre: sel.Fpre, Nc1: ev.Nc1, Nc1noUMP, freqs, DAF, yCore: ev.yCore * 1e6, yMax: ev.yMax * 1e6, SFmin: ev.SFmin, SFx: ev.SFx * 1000,
     SYmin: ev.SYmin, Mmax: ev.Mmax, Lsys: ev.Lsys, bearings, xs, defl, modes, moment, ks, map, kAvg, parts: ev.parts, J: ev.J,
     trace: rec.trace, grid: rec.grid ? gridOut(rec.grid) : null, allowCore: rec.allowCore, cCrit: ev.cCrit, cSlope: ev.cSlope };
 }
+// load checks for a fixed design (bearings and stiffness frozen): used for capacity limits
+function fixedCheck(M, pos, kb, picks) {
+  const inp = M.inp, F = feModel(M, pos, kb, { h: M.L / 100 });
+  if (F.unstable) return { pass: false, fails: [{ k: 'crit' }] };
+  const Nc1 = Math.sqrt(Math.max(F.lams[0], 0)) * 60 / (2 * PI), rr = M.N / Nc1, DAF = rr < 0.98 ? 1 / (1 - rr * rr) : 25;
+  const comb = (i, o) => Math.abs(F.uG[2*i+o]) + Math.abs(F.uX[2*i+o]) + Math.abs(F.uU[2*i+o]) + DAF * Math.abs(F.uB[2*i+o]);
+  const R = F.bn.map((i, k) => kb[k] * comb(i, 0)), th = F.bn.map(i => comb(i, 1));
+  const fails = [];
+  if (Nc1 < M.Nreq) fails.push({ k: 'crit', v: Nc1 });
+  let yCore = 0; for (let i = 0; i < F.nn; i++) if (F.x[i] >= M.xs1 - 1e-9 && F.x[i] <= M.xs2 + 1e-9) yCore = Math.max(yCore, comb(i, 0));
+  if (M.xs2 > M.xs1 && yCore > M.yAllow) fails.push({ k: 'defl' });
+  const MG = nodeMoments(F, F.uG, 'qG'), MX = nodeMoments(F, F.uX, null), MU = nodeMoments(F, F.uU, 'qU'), MB = nodeMoments(F, F.uB, 'qB');
+  const Sut = M.mat.Sut, Sy = M.mat.Sy, ka = 4.51 * Math.pow(Sut / 1e6, -0.265);
+  const SeAt = dmm => ka * (dmm <= 51 ? 1.24 * Math.pow(dmm, -0.107) : 1.51 * Math.pow(dmm, -0.157)) * 0.5 * Math.min(Sut, 1400e6);
+  let worst = null;
+  for (let i = 0; i < F.nn; i++) {
+    const x = F.x[i], Mi = MG[i] + MX[i] + MU[i] + DAF * MB[i];
+    const T = x <= M.xs1 ? M.T : x >= M.xs2 ? 0 : M.T * (M.xs2 - x) / (M.xs2 - M.xs1);
+    const nc = M.notchAt ? M.notchAt(x) : { d: M.d, Kf: inp.Kf, Kfs: inp.Kfs, why: '' };
+    const z = PI * nc.d ** 3 / 16, inv = (2 * nc.Kf * Mi / SeAt(nc.d * 1000) + Math.sqrt(3) * nc.Kfs * T / Sut) / z;
+    const sv = Math.sqrt((2 * nc.Kf * Mi / z) ** 2 + 3 * (nc.Kfs * T / z) ** 2);
+    const SF = Math.min(inv > 0 ? 1 / inv : 1e9, sv > 0 ? Sy / sv : 1e9);
+    if (!worst || SF < worst.SF) worst = { SF, x, why: nc.why || '' };
+  }
+  if (worst && worst.SF < inp.SFt) fails.push({ k: 'fatigue', x: worst.x * 1000, why: worst.why });
+  picks.forEach((c, i) => {
+    if (!c || !c.row) return;
+    const ch = checkBearing(M, c.series, c.row, R[i], c.Fa, th[i]);
+    for (const f of ['life', 's0', 'slope']) if (!ch.ok[f]) fails.push({ k: f, i });
+  });
+  return { pass: fails.length === 0, fails, Nc1 };
+}
+
+// largest drive-end radial force (at shoulder, middle, tip) and attached mass the finished design can take
+function capacity(M, ev) {
+  const picks = ev.sel.picks.map(p => p.chosen || p.tried[0]), pos = ev.pos, kb = ev.kb;
+  const solve = (mk, hi0) => {
+    const c0 = fixedCheck(mk(0), pos, kb, picks);
+    if (!c0.pass) return { max: 0, gov: c0.fails };
+    let lo = 0, hi = hi0, c;
+    while ((c = fixedCheck(mk(hi), pos, kb, picks)).pass) { lo = hi; hi *= 2; if (hi > 2e6) return { max: Infinity, gov: [] }; }
+    for (let k = 0; k < 24; k++) { const mid = (lo + hi) / 2; if (fixedCheck(mk(mid), pos, kb, picks).pass) lo = mid; else hi = mid; }
+    return { max: lo, gov: fixedCheck(mk(hi), pos, kb, picks).fails };
+  };
+  const pts = M.E > 1e-6 ? [['At the shoulder', M.E], ['Middle of the extension', M.E / 2], ['At the shaft tip', 0]] : [['At the drive-end tip', 0]];
+  return {
+    assumedF: M.Fext, assumedMass: M.mAtt, E: M.E * 1000,
+    force: pts.map(([name, x]) => Object.assign({ name, x: x * 1000 }, solve(f => Object.assign({}, M, { Fext: f, xF: x }), 500))),
+    mass: solve(m => Object.assign({}, M, { mAtt: m, FubA: m * M.eG * M.w * M.w }), 5)
+  };
+}
+
+// transverse loads carried by each unsupported region: overhangs beyond the outer bearings and spans between bearings
+function regionLoads(M, ev, defl) {
+  const F = ev.F, DAF = ev.DAF, pos = ev.pos, n = pos.length, out = [];
+  const dAt = M.dAt || (() => M.d), vert = M.inp.vertical;
+  const regs = [['Drive-end overhang', 0, pos[0], 'oh', 0]];
+  for (let i = 1; i < n; i++) regs.push([`Span ${i}, between bearings`, pos[i - 1], pos[i], 'sp', null]);
+  regs.push(['Non-drive-end overhang', pos[n - 1], M.L, 'oh', n - 1]);
+  for (const [name, a, b, kind, bi] of regs) {
+    if (b - a < 1e-6) continue;
+    let shaft = 0, core = 0, ump = 0, unb = 0;
+    F.els.forEach(el => {
+      const xm = el.x0 + el.l / 2; if (xm < a || xm > b) return;
+      const ws = vert ? 0 : M.rho * PI / 4 * dAt(xm) ** 2 * g0 * el.l;
+      shaft += ws; core += Math.max(0, el.qG * el.l - ws); ump += el.qU * el.l; unb += el.qB * el.l * DAF;
+    });
+    let att = 0, drive = 0;
+    if (M.xload >= a - 1e-9 && M.xload <= b + 1e-9) { att = vert ? 0 : M.mAtt * g0; drive = M.Fext; unb += M.FubA * DAF; }
+    let Mmax = 0, ymax = 0;
+    F.x.forEach((x, i) => { if (x >= a - 1e-9 && x <= b + 1e-9) { Mmax = Math.max(Mmax, ev.Mtot[i]); ymax = Math.max(ymax, defl[i]); } });
+    const tip = kind === 'oh' ? defl[bi === 0 ? 0 : F.nn - 1] : null;
+    out.push({ name, kind, a: a * 1000, b: b * 1000, L: (b - a) * 1000, shaft, core, att, drive, ump, unb,
+      total: shaft + core + att + drive + ump + unb, M: kind === 'oh' ? ev.Mtot[F.bn[bi]] : Mmax, ymax, tip });
+  }
+  return out;
+}
+
 function gridOut(g) {
   return { x1: g.u1.map(u => (g.R.de[0] + (g.R.de[1] - g.R.de[0]) * u) * 1000), x2: g.u2.map(u => (g.R.nde[0] + (g.R.nde[1] - g.R.nde[0]) * u) * 1000), Z: g.Z };
 }

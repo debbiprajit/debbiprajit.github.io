@@ -40,7 +40,7 @@ nav.scroll a.x{font-weight:600;border-bottom-color:#fff}
 <header class="top band"><div class="wrap">
   <h1>Motor shaft bearing selector</h1>
   <p>Enter the shaft diameter, length, maximum speed and rotor core mass. The tool searches bearing counts and positions on a rotordynamic model of the shaft and picks bearings from the SKF catalogue.</p>
-  <nav class="scroll" aria-label="Sections"><a href="#tool">Calculator</a><a href="#checks">Checks</a><a href="#bearings">Bearings</a><a href="#dynamics">Rotordynamics</a><a href="#search">Placement search</a><a href="#method">Method</a><a class="x" href="stepped.html">Stepped shaft designer</a></nav>
+  <nav class="scroll" aria-label="Sections"><a href="#tool">Calculator</a><a href="#checks">Checks</a><a href="#bearings">Bearings</a><a href="#loads">Loads</a><a href="#dynamics">Rotordynamics</a><a href="#search">Placement search</a><a href="#method">Method</a><a class="x" href="stepped.html">Stepped shaft designer</a></nav>
 </div></header>
 
 <style>
@@ -81,7 +81,8 @@ details.adv summary{cursor:pointer;font-weight:500;min-height:36px;display:flex;
 </style>
 <section class="band" id="tool"><div class="wrap tool">
   <form class="inputs" id="frm" autocomplete="off">
-    <div class="main3">
+    <nav class="mode" aria-label="Shaft type"><a href="index.html" aria-current="page">Uniform shaft</a><a href="stepped.html">Stepped shaft</a></nav>
+        <div class="main3">
       <label class="f"><b>Shaft diameter</b>at the bearing seats<span class="inrow"><input id="d" type="number" inputmode="decimal" min="10" max="110" step="any" value="40" required><span>mm</span></span></label>
       <label class="f"><b>Shaft length</b>overall, drive end to non-drive end<span class="inrow"><input id="L" type="number" inputmode="decimal" min="10" max="3000" step="any" value="480" required><span>mm</span></span></label>
       <label class="f"><b>Maximum speed</b>top of the 0 – n operating range<span class="inrow"><input id="N" type="number" inputmode="decimal" min="100" max="9000" step="any" value="6000" required><span>r/min</span></span></label>
@@ -143,6 +144,32 @@ details.tri summary{cursor:pointer;color:var(--acc);font-size:14px;min-height:32
   <div id="btab"></div>
   <div id="tried"></div>
 </div></section>
+
+<style>
+#loads{border-top:1px solid var(--line)}
+.mode{display:flex;margin:0 0 16px;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--bg)}
+.mode a{flex:1;display:flex;align-items:center;justify-content:center;min-height:44px;padding:8px;text-decoration:none;color:var(--ink);font-weight:500;font-size:15px}
+.mode a[aria-current]{background:var(--acc);color:light-dark(#fff,#0d0e18)}
+.capg{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:28px 40px;margin-top:28px}
+@media(max-width:900px){.capg{grid-template-columns:minmax(0,1fr)}}
+.cap{display:grid;gap:14px;margin-top:10px}
+.cap .row{display:grid;grid-template-columns:minmax(0,170px) minmax(0,1fr);gap:4px 14px;align-items:center}
+.cap .lab{font-size:15px}.cap .lab small{display:block;color:var(--mute);font-size:13px}
+.cap .val{grid-column:2;font-size:14px;color:var(--mute)}.cap .val b{color:var(--ink);font-size:17px;font-weight:600}
+.cap .tr{height:16px}.cap .tr b{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--s2)}
+.big{font-family:Spectral,Georgia,serif;font-size:clamp(32px,3.6vw,46px);line-height:1.05;margin:6px 0}
+.mcard{background:var(--panel);border-radius:12px;padding:18px}
+</style>
+<section class="band" id="loads"><div class="wrap">
+  <h2 id="ldH">Loads on unsupported regions and drive-end capacity</h2>
+  <p class="lede">Overhangs are the free ends beyond the outer bearings; spans run between bearings. Each load is the worst-case sum the checks use at maximum speed (unbalance includes its dynamic amplification).</p>
+  <div class="scroll"><table class="stack" id="rtab"></table></div>
+  <div class="capg">
+    <div><h3>Maximum radial load on the drive-end extension</h3><p class="why" id="capTxt"></p><div class="cap" id="capF"></div></div>
+    <div class="mcard"><h3>Maximum mass on the drive end</h3><div class="big" id="capM">–</div><p class="why" id="capMt"></p></div>
+  </div>
+</div></section>
+
 
 <style>
 .charts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px 32px}
@@ -207,6 +234,8 @@ details.tri summary{cursor:pointer;color:var(--acc);font-size:14px;min-height:32
       <p>The preferred arrangement is a deep groove ball bearing at each end: one locating, one axially free with a wave spring, <span class="eq">F = k · d</span> with k = 0.005–0.01 kN/mm (up to 0.02). Preload is raised as needed to meet the minimum load. If that fails, the search tries an NU cylindrical roller bearing at one end with a locating ball bearing at the other. Intermediate bearings are non-locating. Candidates are tried in the order 62, 63, 60 series, then NU 2, NU 3 ECP, and the first that passes is chosen.</p>
       <h3>7. Placement search</h3>
       <p>Bearings may not sit on the shaft extension, under the core or its end-winding clearance (unless intermediate core bearings are allowed), or closer than 1.5 bearing outside diameters apart. For two bearings the whole window is gridded first. Each next count starts by inserting a bearing at the largest first-mode amplitude. Score among passing layouts: 35 % critical speed margin, 30 % system life, 15 % deflection, 10 % slope, 10 % fatigue, minus a size penalty.</p>
+      <h3>Unsupported regions and drive-end capacity</h3>
+      <p>Region loads add up shaft weight, core weight, the attached mass, the drive load, magnetic pull and amplified unbalance on each overhang and span, all as worst-case magnitudes. For the capacity figures, the selected bearings and their stiffness stay fixed. A radial force at the shoulder, middle or tip of the drive-end extension is then raised, by bisection, until a check fails: bearing life, static safety, misalignment, air-gap deflection or shaft strength. The maximum mass is found the same way and also includes the first critical speed.</p>
       <h3>Not modelled</h3>
       <p>Stepped shaft sections, core stiffening, gyroscopic and damping effects, thermal growth, housing misalignment and modified life (a<sub>SKF</sub>). The automatic geometry follows typical IEC motor proportions. Replace it with real dimensions under Assumptions when you have them.</p>
     </div>
@@ -324,7 +353,7 @@ const FAIL = { crit: 'first critical speed too close to the speed range', slope:
 const CK = { life: 'life', speed: 'speed', s0: 'static safety', minLoad: 'minimum load', slope: 'misalignment' };
 const posName = (i, n) => i === 0 ? 'DE' : i === n - 1 ? 'NDE' : 'Mid ' + i;
 
-const SECS = ['checks', 'bearings', 'dynamics', 'search'];
+const SECS = ['checks', 'bearings', 'loads', 'dynamics', 'search'];
 function render(inp, R) {
   const r = R.result, m = R.model;
   $('prog').textContent = `Done in ${fmt(R.ms / 1000, 1)} s · ${fmt(R.perN.reduce((s, p) => s + p.evals, 0))} layouts analysed`;
@@ -362,6 +391,7 @@ function render(inp, R) {
   drawShaft(m, r);
   renderChecks(m, r);
   renderBearings(m, r);
+  renderLoads(m, r);
   renderCharts(m, r, R);
   renderNTab(m, R);
 }
@@ -526,6 +556,30 @@ function chart(box, o) {
 }
 function nearestIdx(a, v) { let bi = 0, bd = 1e18; a.forEach((x, i) => { const d = Math.abs(x - v); if (d < bd) { bd = d; bi = i; } }); return bi; }
 function legend(el, items) { el.innerHTML = items.map(([n, c, dash]) => `<span><i style="background:${dash ? 'repeating-linear-gradient(90deg,' + c + ' 0 6px,transparent 6px 10px)' : c}"></i>${esc(n)}</span>`).join(''); }
+
+function govText(g, n) {
+  if (!g || !g.length) return 'nothing up to 2,000 kN';
+  const f = g[0];
+  return ({ crit: 'the first critical speed', defl: 'rotor deflection at the air gap', fatigue: `shaft strength at ${fmt(f.x)} mm${f.why ? ' (' + f.why + ')' : ''}`,
+    life: `${posName(f.i, n)} bearing life`, s0: `${posName(f.i, n)} bearing static safety`, slope: `${posName(f.i, n)} bearing misalignment` })[f.k] || f.k;
+}
+function renderLoads(m, r) {
+  const c = r.cap, n = r.n;
+  $('rtab').innerHTML = '<thead><tr><th>Region</th><th>From–to mm</th><th>Shaft weight N</th><th>Core weight N</th><th>Attached mass N</th><th>Drive load N</th><th>Magnetic pull N</th><th>Unbalance N</th><th>Total load N</th><th>Bending moment N·m</th><th>Deflection µm</th></tr></thead><tbody>' +
+    r.regions.map(g => `<tr><td>${g.name}</td><td class="n">${fmt(g.a, 1)}–${fmt(g.b, 1)} (${fmt(g.L, 1)} long)</td>${[g.shaft, g.core, g.att, g.drive, g.ump, g.unb].map(v => `<td class="n">${v > 0.05 ? fmt(v, 1) : '–'}</td>`).join('')}<td class="n"><b>${fmt(g.total, 1)}</b></td><td class="n">${fmt(g.M, 1)} ${g.kind === 'oh' ? 'at bearing' : 'max'}</td><td class="n">${fmt(g.ymax, 1)} max${g.tip != null ? ', tip ' + fmt(g.tip, 1) : ''}</td></tr>`).join('') + '</tbody>';
+  if (!r.feasible) {
+    $('ldH').textContent = 'Loads on unsupported regions';
+    $('capTxt').textContent = 'The design does not pass every check yet, so there is no spare load capacity to report. Fix the failing checks first.';
+    $('capF').innerHTML = ''; $('capM').textContent = '–'; $('capMt').textContent = ''; return;
+  }
+  const mid = c.force[Math.min(1, c.force.length - 1)];
+  $('ldH').textContent = `Drive end takes up to ${fmt(mid.max)} N ${mid.x > 0 ? 'at the middle of its extension' : 'at its tip'}`;
+  const mx = Math.max(...c.force.filter(f => isFinite(f.max)).map(f => f.max), c.assumedF, 1);
+  $('capTxt').textContent = `Largest radial force, in any direction, at each point on the ${fmt(c.E)} mm extension, measured from the drive-end face. The bearings and shaft stay as designed and every load check must still pass. The orange mark is the load currently assumed: ${fmt(c.assumedF)} N (${m.driveNote}).`;
+  $('capF').innerHTML = c.force.map(f => `<div class="row"><div class="lab">${f.name}<small>x = ${fmt(f.x)} mm</small></div><div class="tr"><i style="width:${isFinite(f.max) ? Math.max(1, f.max / mx * 100) : 100}%"></i><b style="left:${Math.min(99, c.assumedF / mx * 100)}%"></b></div><div class="val"><b>${isFinite(f.max) ? fmt(f.max) + ' N' : 'over 2,000 kN'}</b> (${fmt(f.max / 9.81, 1)} kgf), limited by ${govText(f.gov, n)}</div></div>`).join('');
+  $('capM').textContent = isFinite(c.mass.max) ? fmt(c.mass.max, 1) + ' kg' : 'no limit found';
+  $('capMt').textContent = `A coupling, pulley or flywheel centred at x = ${fmt(m.xload)} mm, with the drive load above still applied. Its weight, its residual unbalance and its effect on the first critical speed are all included. Limited by ${govText(c.mass.gov, n)}. Currently assumed: ${fmt(c.assumedMass, 1)} kg.`;
+}
 
 function renderCharts(m, r, R) {
   const C = [css('--s1'), css('--s2'), css('--s3')], ink = css('--ink'), bad = css('--bad'), mute = css('--mute');
