@@ -5,11 +5,12 @@
 'use strict';
 const g0 = 9.81, MU0 = 4e-7 * Math.PI, PI = Math.PI;
 
-/* ---------------- SKF catalogue (open bearings) ----------------
+/* ---------------- Bearing catalogues ----------------
+   SKF rows (open bearings):
    [designation, d, D, B, C kN, C0 kN, Pu kN, reference speed, limiting speed, mass kg]
    60/62/63: SKF single row deep groove ball bearings (SKF Explorer where applicable).
    NU 2/3 ECP: SKF single row cylindrical roller bearings, product tables. */
-const CAT = {
+const SKF = {
   '62': { type: 'DGBB', kr: 0.025, f0: 14, name: '62 series DGBB (light)', rows: [
     ['623',3,10,4,0.54,0.18,0.0075,130000,80000,0.0016,10],['624',4,13,5,0.936,0.29,0.012,110000,67000,0.0031,10],
     ['625',5,16,5,1.14,0.38,0.016,95000,60000,0.005,10],['626',6,19,6,2.34,0.95,0.04,80000,50000,0.0084,10],
@@ -72,7 +73,291 @@ const CAT = {
     ['NU 318 ECP',90,190,43,365,360,43,3800,4500,5.25],['NU 319 ECP',95,200,45,390,390,46.5,3600,4300,6.2],
     ['NU 320 ECP',100,215,47,450,440,51,3200,3800,7.45]] }
 };
-const BORES = [3,4,5,6,7,8,9,10,12,15,17,20,25,30,35,40,45,50,55,60,65,70,75,80,85,90,95,100];
+/* NTN: Electric Motor Handbook (NTN Americas, 2024), 6200 and 6300 series capacity tables.
+   number, dynamic rating lbf, static rating lbf, grease limit open/ZZ/LLB r/min, oil limit r/min, LLU (contact seal) limit r/min.
+   Ratings are converted to kN (1 lbf = 4.448222 N); boundary dimensions are the ISO ones (same as the NSK rows below). */
+const NTN_DGBB = `
+6200,1270,535,25000,30000,18000
+6201,1510,620,22000,26000,16000
+6202,1930,810,19000,23000,15000
+6203,2380,1030,18000,21000,12000
+6204,3190,1500,16000,18000,10000
+6205,3480,1760,13000,15000,8900
+6206,4840,2540,11000,13000,7300
+6207,6380,3450,9800,11000,6300
+6208,7300,4000,8700,10000,5600
+6209,8090,4600,7800,9200,5200
+6210,8760,5200,7100,8300,4700
+6211,10790,6550,6400,7600,4200
+6212,13030,8100,6000,7000,3800
+6213,14270,9000,5500,6500,3600
+6214,15510,9900,5100,6000,3400
+6215,16520,11100,4800,5600,3200
+6216,18090,11900,4500,5300,3000
+6217,20680,14400,4200,5000,2800
+6218,23820,16100,4000,4700,2600
+6219,27200,18400,3700,4400,2500
+6220,30340,20900,3500,4200,2300
+6221,33040,23600,3400,4000,2300
+6222,35850,26300,3200,3800,2200
+6224,38660,29500,2900,3400,2000
+6300,2040,785,23000,27000,16000
+6301,2420,945,20000,24000,15000
+6302,2850,1230,17000,21000,12000
+6303,3370,1470,16000,19000,11000
+6304,3950,1780,14000,17000,10000
+6305,5280,2450,12000,14000,8100
+6306,6630,3350,10000,12000,6600
+6307,8310,4300,8800,10000,6000
+6308,10110,5400,7800,9200,5300
+6309,13150,7200,7000,8200,4700
+6310,15390,8650,6400,7500,4200
+6311,17870,10100,5800,6800,3900
+6312,20340,11700,5400,6300,3600
+6313,23150,13500,4900,5800,3300
+6314,25850,15300,4600,5400,3100
+6315,28320,17300,4300,5000,2900
+6316,30570,19400,4000,4700,2700
+6317,33040,21800,3800,4500,2600
+6318,35510,24100,3600,4200,2400
+6319,37990,26800,3300,3900,2300
+6320,43160,31500,3200,3700,2200
+6321,45860,34500,3000,3600,2100
+6322,51030,40000,2900,3400,1900
+6324,51480,41580,2600,3100,1700`;
+/* NSK: Rolling Bearings catalogue E1103 Part C, bearing tables.
+   Single-row deep groove ball bearings: number,d,D,B,Cr N,C0r N,f0,grease limit open/Z/ZZ/V/VV r/min,grease limit DU/DDU r/min,mass kg */
+const NSK_DGBB = `
+6000,10,26,8,5050,1970,12.4,30000,22000,0.018
+6200,10,30,9,5600,2390,13.2,28000,18000,0.032
+6300,10,35,11,8900,3450,11.2,26000,17000,0.052
+6001,12,28,8,5600,2370,13.0,32000,18000,0.022
+6201,12,32,10,7500,3050,12.3,26000,17000,0.037
+6301,12,37,12,10700,4200,11.1,24000,16000,0.060
+6002,15,32,9,6150,2840,13.9,26000,15000,0.031
+6202,15,35,11,8400,3750,13.2,22000,14000,0.045
+6302,15,42,13,12600,5450,12.3,19000,13000,0.083
+6003,17,35,10,6600,3250,14.4,24000,13000,0.041
+6203,17,40,12,10500,4800,13.2,20000,12000,0.067
+6303,17,47,14,15000,6650,12.4,17000,11000,0.113
+6004,20,42,12,10300,5000,13.8,20000,11000,0.068
+6204,20,47,14,14100,6600,13.1,17000,11000,0.107
+6304,20,52,15,17500,7900,12.4,16000,10000,0.145
+60/22,22,44,12,10300,5050,14.0,17000,11000,0.074
+62/22,22,50,14,14200,6800,13.5,14000,9500,0.119
+63/22,22,56,16,20200,9250,12.4,13000,9500,0.179
+6005,25,47,12,11100,5850,14.5,18000,9500,0.079
+6205,25,52,15,15400,7850,13.9,15000,9000,0.129
+6305,25,62,17,22600,11200,13.2,13000,8000,0.235
+60/28,28,52,12,13700,7400,14.5,14000,8500,0.096
+62/28,28,58,16,18300,9500,13.9,12000,8000,0.175
+63/28,28,68,18,29400,14000,12.4,10000,7500,0.287
+6006,30,55,13,14600,8300,14.7,15000,8000,0.116
+6206,30,62,16,21400,11300,13.8,12000,7500,0.199
+6306,30,72,19,29300,15000,13.3,11000,6700,0.345
+60/32,32,58,13,16600,9150,14.5,12000,7500,0.122
+62/32,32,65,17,22800,11600,13.6,10000,7100,0.225
+63/32,32,75,20,33000,17000,13.2,9000,6300,0.389
+6007,35,62,14,17600,10300,14.8,13000,6700,0.151
+6207,35,72,17,28200,15300,13.8,11000,6300,0.284
+6307,35,80,21,36500,19200,13.2,10000,6000,0.464
+6008,40,68,15,18400,11500,15.3,12000,6000,0.19
+6208,40,80,18,32000,17900,14.0,9500,5600,0.366
+6308,40,90,23,45000,24000,13.2,9000,5300,0.636
+6009,45,75,16,23000,15200,15.3,10000,5300,0.241
+6209,45,85,19,34500,20400,14.4,9000,5300,0.42
+6309,45,100,25,58500,32000,13.1,7500,4800,0.829
+6010,50,80,16,24000,16600,15.6,9500,4800,0.261
+6210,50,90,20,38500,23200,14.4,8000,4800,0.459
+6310,50,110,27,68000,38500,13.2,7100,4300,1.06
+6011,55,90,18,31000,21200,15.3,8500,4500,0.381
+6211,55,100,21,47500,29300,14.3,7500,4300,0.619
+6311,55,120,29,78500,44500,13.1,6700,4000,1.37
+6012,60,95,18,32500,23200,15.6,8000,4000,0.412
+6212,60,110,22,57500,36000,14.3,6700,3800,0.783
+6312,60,130,31,90000,52000,13.1,6000,3600,1.72
+6013,65,100,18,33500,25200,15.8,7500,4000,0.439
+6213,65,120,23,63000,40000,14.4,6300,3600,1.0
+6313,65,140,33,102000,60000,13.2,5600,3400,2.11
+6014,70,110,20,42000,31000,15.6,7100,3600,0.608
+6214,70,125,24,68500,44000,14.5,6000,3400,1.09
+6314,70,150,35,115000,68000,13.2,5300,3200,2.57
+6015,75,115,20,43500,33500,15.8,6700,3400,0.649
+6215,75,130,25,73000,49500,14.7,5600,3200,1.19
+6315,75,160,37,125000,77000,13.2,4800,2800,3.08
+6016,80,125,22,52500,40000,15.6,6300,3200,0.872
+6216,80,140,26,80000,53000,14.6,5300,3000,1.42
+6316,80,170,39,135000,86500,13.3,4500,2800,3.67
+6017,85,130,22,54500,43000,15.8,6000,3000,0.918
+6217,85,150,28,92500,62000,14.5,4800,2800,1.76
+6317,85,180,41,146000,97000,13.3,4300,2600,4.28
+6018,90,140,24,64000,50000,15.6,5600,2800,1.19
+6218,90,160,30,106000,71500,14.5,4500,2600,2.18
+6318,90,190,43,157000,107000,13.3,4000,2400,4.98
+6019,95,145,24,66500,54000,15.8,5300,2600,1.23
+6219,95,170,32,120000,82000,14.4,4300,2600,2.64
+6319,95,200,45,168000,119000,13.3,3400,2400,5.76
+6020,100,150,24,66000,54000,15.9,5000,2600,1.29
+6220,100,180,34,134000,93000,14.4,4000,2400,3.17
+6320,100,215,47,191000,141000,13.2,2800,2200,7.04
+6021,105,160,26,79500,66000,15.8,4500,2400,1.58
+6221,105,190,36,146000,105000,14.4,3800,2200,3.79
+6321,105,225,49,202000,154000,13.2,2600,2000,8.09
+6022,110,170,28,93000,73000,15.5,4500,2200,1.94
+6222,110,200,38,159000,117000,14.3,2800,2200,4.45
+6322,110,240,50,226000,179000,13.2,2400,-,9.51
+6024,120,180,28,97000,80000,15.7,4000,2200,2.08
+6224,120,215,40,171000,131000,14.4,2600,2000,5.29
+6324,120,260,55,227000,185000,13.5,2200,1800,12.5`;
+/* Single-row cylindrical roller bearings, type NU, E design: number,d,D,B,Cr N,C0r N,grease limit r/min,oil limit r/min,mass kg */
+const NSK_CRB = `
+NU204E,20,47,14,31500,22600,13000,16000,0.107
+NU304E,20,52,15,39000,26900,12000,15000,0.145
+NU2304E,20,52,21,51500,39000,11000,14000,0.209
+NU205E,25,52,15,36000,27700,12000,14000,0.136
+NU2205E,25,52,18,43000,34500,12000,14000,0.16
+NU305E,25,62,17,51000,37500,10000,12000,0.269
+NU2305E,25,62,24,70000,56000,9000,11000,0.338
+NU206E,30,62,16,48000,37500,9500,12000,0.205
+NU2206E,30,62,20,60000,50000,9500,12000,0.255
+NU306E,30,72,19,65500,50000,8500,10000,0.409
+NU2306E,30,72,27,92000,77500,8000,9500,0.518
+NU207E,35,72,17,62000,50000,8500,10000,0.304
+NU2207E,35,72,23,76000,65500,8500,10000,0.40
+NU307E,35,80,21,82000,65500,7500,9500,0.545
+NU2307E,35,80,31,115000,101000,6700,8500,0.711
+NU208E,40,80,18,68500,55500,7500,9000,0.379
+NU2208E,40,80,23,89000,77500,7500,9000,0.480
+NU308E,40,90,23,102000,81500,6700,8000,0.747
+NU2308E,40,90,33,140000,122000,6000,7500,0.933
+NU209E,45,85,19,77500,66500,6700,8000,0.438
+NU2209E,45,85,23,93500,84500,6700,8500,0.521
+NU309E,45,100,25,120000,98500,6000,7500,1.01
+NU2309E,45,100,36,169000,153000,5300,6700,1.28
+NU210E,50,90,20,85000,76500,6300,7500,0.50
+NU2210E,50,90,23,102000,97000,6300,8000,0.562
+NU310E,50,110,27,135000,113000,5000,6000,1.3
+NU2310E,50,110,40,200000,187000,5000,6300,1.7
+NU211E,55,100,21,106000,98500,5600,7100,0.669
+NU2211E,55,100,25,125000,122000,5600,7100,0.783
+NU311E,55,120,29,169000,143000,4500,5600,1.64
+NU2311E,55,120,43,247000,233000,4500,5600,2.18
+NU212E,60,110,22,120000,107000,5300,6300,0.824
+NU2212E,60,110,28,161000,157000,5300,6300,1.06
+NU312E,60,130,31,184000,157000,4800,5600,2.06
+NU2312E,60,130,46,274000,262000,4300,5300,2.7
+NU213E,65,120,23,132000,119000,4800,5600,1.05
+NU2213E,65,120,31,183000,181000,4800,6000,1.41
+NU313E,65,140,33,222000,191000,4300,5300,2.56
+NU2313E,65,140,48,287000,265000,3800,4800,3.16
+NU214E,70,125,24,146000,137000,5000,6300,1.29
+NU2214E,70,125,31,191000,194000,4500,5600,1.49
+NU314E,70,150,35,252000,222000,4000,5000,3.09
+NU2314E,70,150,51,335000,325000,3600,4500,3.92
+NU215E,75,130,25,160000,156000,4800,6000,1.44
+NU2215E,75,130,31,199000,207000,4300,5300,1.57
+NU315E,75,160,37,295000,263000,3800,4800,3.73
+NU2315E,75,160,55,405000,395000,3400,4300,4.86
+NU216E,80,140,26,171000,167000,4500,5300,1.7
+NU2216E,80,140,33,229000,243000,4000,5000,1.96
+NU316E,80,170,39,315000,282000,3600,4300,4.45
+NU2316E,80,170,58,440000,430000,3200,4000,5.73
+NU217E,85,150,28,206000,199000,4300,5000,2.11
+NU2217E,85,150,36,268000,279000,3800,4500,2.44
+NU317E,85,180,41,360000,330000,3400,4000,5.26
+NU2317E,85,180,60,485000,485000,3000,3800,6.77
+NU218E,90,160,30,224000,217000,4000,4800,2.6
+NU2218E,90,160,40,298000,315000,3600,4300,3.11
+NU318E,90,190,43,390000,355000,3200,3800,6.1
+NU2318E,90,190,64,535000,535000,2800,3400,7.9
+NU219E,95,170,32,271000,265000,3800,4500,3.17
+NU2219E,95,170,43,350000,370000,3400,4000,3.81
+NU319E,95,200,45,410000,385000,3000,3600,7.13
+NU2319E,95,200,67,565000,585000,2600,3400,9.21
+NU220E,100,180,34,305000,305000,3600,4300,3.81
+NU2220E,100,180,46,410000,445000,3200,3800,4.69
+NU320E,100,215,47,465000,425000,2800,3400,8.63
+NU2320E,100,215,73,700000,715000,2400,3000,11.8
+NU221E,105,190,36,320000,310000,3400,4000,4.58
+NU321E,105,225,49,525000,480000,2600,3200,9.84
+NU222E,110,200,38,360000,365000,3200,3800,5.37
+NU2222E,110,200,53,470000,515000,2800,3400,7.65
+NU322E,110,240,50,555000,525000,2600,3000,11.8
+NU2322E,110,240,80,830000,880000,2200,2800,18.8
+NU224E,120,215,40,410000,420000,3000,3400,6.43
+NU2224E,120,215,58,555000,620000,2600,3200,9.51
+NU324E,120,260,55,650000,610000,2200,2800,15
+NU2324E,120,260,86,975000,1030000,2000,2600,25`;
+
+/* Combined catalogue. Each series: { key, maker, series, type, kr, f0, name, rows }.
+   Row: [designation, d, D, B, C kN, C0 kN, Pu kN, reference speed, limiting speed (open), mass kg, f0, limiting speed -2Z, limiting speed contact seals]
+   SKF rows carry the open limiting speed only; capped speeds use the SEAL factors. NTN and NSK rows carry their grease limiting
+   speeds for open/shielded (ZZ) and contact-sealed (LLU, DDU) bearings; they publish no reference speed or fatigue load limit. */
+const KR = { '618': 0.02, '619': 0.02, '160': 0.025, '60': 0.025, '62': 0.025, '63': 0.03, '64': 0.03,
+  NU10: 0.15, NU2: 0.15, NU3: 0.15, NU4: 0.15, NU22: 0.2, NU23: 0.2 };   // minimum-load factors (SKF method), higher value where unsure
+const BALL_ORDER = ['62', '63', '60'], CRB_ORDER = ['NU2', 'NU3', 'NU22', 'NU23'];
+const MAKERS = ['SKF', 'NTN', 'NSK'];   // priority order
+const SNAME = { '618': '618 DGBB (thin section)', '619': '619 DGBB (thin section)', '160': '160 DGBB (extra light, narrow)', '60': '60 DGBB (extra light)',
+  '62': '62 DGBB (light)', '63': '63 DGBB (medium)', '64': '64 DGBB (heavy)', NU10: 'NU 10 CRB (extra light)', NU2: 'NU 2 CRB (light)',
+  NU22: 'NU 22 CRB (light, wide)', NU3: 'NU 3 CRB (medium)', NU23: 'NU 23 CRB (medium, wide)', NU4: 'NU 4 CRB (heavy)' };
+const CAT = {};
+for (const [k, S] of Object.entries(SKF)) CAT['SKF ' + k] = Object.assign(S, { key: 'SKF ' + k, maker: 'SKF', series: k, name: 'SKF ' + SNAME[k] });
+function seriesOf(desig) {
+  if (desig.startsWith('NU')) { const n = desig.slice(2).replace(/\D.*$/, ''); return 'NU' + (n.length === 4 ? n.slice(0, 2) : n[0]); }
+  return desig.slice(0, 2);
+}
+const num = v => v === '-' || v === '' || v == null ? null : +v;
+function addRow(maker, type, row) {
+  const sr = seriesOf(row[0]), key = maker + ' ' + sr;
+  if (!CAT[key]) CAT[key] = { key, maker, series: sr, type, kr: KR[sr], f0: 14, name: maker + ' ' + SNAME[sr], rows: [] };
+  CAT[key].rows.push(row);
+}
+// [designation, d, D, B, C kN, C0 kN, Pu kN, reference speed, limiting speed open, mass kg, f0, limiting speed shielded, limiting speed contact seals]
+const NSKdim = {};
+for (const line of NSK_DGBB.trim().split('\n')) {
+  const f = line.split(',');
+  NSKdim[f[0]] = { d: +f[1], D: +f[2], B: +f[3], f0: +f[6] };
+  addRow('NSK', 'DGBB', [f[0], +f[1], +f[2], +f[3], +f[4] / 1000, +f[5] / 1000, null, null, +f[7], +f[9], +f[6], +f[7], num(f[8])]);
+}
+for (const line of NSK_CRB.trim().split('\n')) {
+  const f = line.split(',');
+  addRow('NSK', 'CRB', [f[0], +f[1], +f[2], +f[3], +f[4] / 1000, +f[5] / 1000, null, null, +f[6], +f[8]]);
+}
+const LBF = 4.448222e-3;   // kN per lbf
+for (const line of NTN_DGBB.trim().split('\n')) {
+  const f = line.split(','), g = NSKdim[f[0]];   // ISO boundary dimensions; f0 taken from the same-size NSK bearing
+  addRow('NTN', 'DGBB', [f[0], g.d, g.D, g.B, Math.round(+f[1] * LBF * 100) / 100, Math.round(+f[2] * LBF * 100) / 100, null, null, +f[3], null, g.f0, +f[3], num(f[5])]);
+}
+for (const S of Object.values(CAT)) S.rows.sort((a, b) => a[1] - b[1]);
+const BORES = [...new Set(Object.values(CAT).flatMap(S => S.rows.map(r => r[1])))].sort((a, b) => a - b);
+const AT = {};   // bore -> catalogue entries
+for (const S of Object.values(CAT)) for (const r of S.rows) (AT[r[1]] = AT[r[1]] || []).push({ S, row: r });
+const isBore = dmm => BORES.find(b => Math.abs(b - dmm) <= 0.01) ?? null;
+// a 62-series row used as the reference size at a bore (stiffness start values, default widths)
+function refRow(bore) {
+  const L = AT[bore] || [];
+  const c = L.find(c => c.S.series === '62' && c.S.maker === 'SKF') || L.find(c => c.S.series === '62') || L.find(c => c.S.type === 'DGBB') || L[0];
+  return c ? c.row : null;
+}
+// allowable speed of a catalogue row for the chosen seal (null: that variant is not in the catalogue)
+function nLimOf(S, row, seal) {
+  if (S.type !== 'DGBB') return Math.min(row[8], row[7] || row[8]);
+  if (S.maker !== 'SKF') return seal === 'open' ? row[8] : seal === '2Z' ? row[11] : row[12];
+  return row[8] * SEAL[seal].f;
+}
+function makersOf(inp) { return MAKERS.includes(inp.maker) ? [inp.maker] : MAKERS; }
+// candidate bearings at a bore, in the order they are tried. kind: 'ball' | 'crb' | 'any'
+function candList(M, bore, kind) {
+  const key = bore + '|' + kind; M._cand = M._cand || {};
+  if (M._cand[key]) return M._cand[key];
+  const inp = M.inp, mk = makersOf(inp);
+  const ord = c => (c.S.type === 'DGBB' ? BALL_ORDER.indexOf(c.S.series) : 10 + CRB_ORDER.indexOf(c.S.series)) * 4 + mk.indexOf(c.S.maker);
+  const L = (AT[bore] || []).filter(c => mk.includes(c.S.maker) && (kind === 'any' || (kind === 'ball') === (c.S.type === 'DGBB')) && nLimOf(c.S, c.row, inp.seal) != null);
+  if (inp.bsel === 'small') L.sort((a, b) => a.row[2] - b.row[2] || a.row[3] - b.row[3] || ord(a) - ord(b));
+  else if (inp.bsel === 'life') L.sort((a, b) => b.row[4] - a.row[4] || ord(a) - ord(b));
+  else L.sort((a, b) => ord(a) - ord(b));
+  return (M._cand[key] = L);
+}
 // Limiting-speed factor for capped DGBB relative to open (SKF tables: 2Z ≈ 0.78–0.82, 2RSH ≈ 0.47–0.51 of open)
 const SEAL = { open: { f: 1, sfx: '' }, '2Z': { f: 0.78, sfx: '-2Z' }, '2RSH': { f: 0.47, sfx: '-2RSH' } };
 // SKF DGBB calculation factors e, X, Y vs f0·Fa/C0
@@ -120,11 +405,11 @@ function interp(xs, ys, x) {
 }
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 function stdBore(dmm) { let b = BORES[0]; for (const x of BORES) if (x <= dmm + 1e-9) b = x; return b; }
-function rowAt(series, bore) { const r = CAT[series].rows.find(r => r[1] === bore); return r || null; }
+function rowAt(key, bore) { const S = CAT[key] || CAT['SKF ' + key]; const r = S && S.rows.find(r => r[1] === bore); return r || null; }
 
 /* --------------- defaults derived from the three main inputs --------------- */
 function defaults(dmm, Lmm, N) {
-  const bore = stdBore(dmm), r62 = rowAt('62', bore) || rowAt('62', 10);
+  const bore = stdBore(dmm), r62 = refRow(bore) || refRow(10);
   const B = r62[3];
   const E = Math.round(Math.min(2.1 * dmm, 0.18 * Lmm));
   const cN = Math.round(Math.min(0.6 * dmm, 0.06 * Lmm));
@@ -140,7 +425,7 @@ function defaults(dmm, Lmm, N) {
     G: 2.5, ump: true, Bpk: 0.8, ecc: 10, kred: 0.3, gap: null,
     life: 50000, rel: 90, SM: 20, seal: '2Z', clr: 'C3', nu: 30, kpre: 0.005, kpreMax: 0.02,
     kh: Math.round(200 * dmm / 40), mat: 'SS420', Kf: 1.6, Kfs: 1.4, SFt: 2.0, slopeBall: 3.4, slopeRoller: 3.0,
-    airFrac: 10, s0min: 1.5, nMax: 5, core: 'auto', same: false
+    airFrac: 10, s0min: 1.5, nMax: 5, core: 'auto', same: false, bsel: 'motor', maker: 'any'
   };
 }
 
@@ -150,7 +435,7 @@ function makeModel(inpRaw) {
   const inp = Object.assign(defaults(inpRaw.d, inpRaw.L, inpRaw.N), raw);
   const mm = 1e-3, d = inp.d * mm, L = inp.L * mm, N = inp.N, w = 2 * PI * N / 60;
   const bore = stdBore(inp.d);
-  const r62 = rowAt('62', bore), B = r62[3] * mm, Dref = r62[2] * mm;
+  const r62 = refRow(bore), B = r62[3] * mm, Dref = r62[2] * mm;
   const E = inp.E * mm, Ls = Math.max(inp.Ls, 1) * mm, xr = inp.xr * mm;
   let Dr = inp.Dr * mm;
   const xs1 = Math.max(E, xr - Ls / 2), xs2 = Math.min(L - inp.cNDE * mm, xr + Ls / 2);
@@ -344,10 +629,10 @@ function bearingK(row, type, Fr, Fa) {
 }
 
 /* --------------- bearing rating checks --------------- */
-function checkBearing(M, series, row, Fr, Fa, theta, maxB) {
-  const S = CAT[series], ball = S.type === 'DGBB', inp = M.inp, N = M.N;
-  const C = row[4] * 1000, C0 = row[5] * 1000, nRef = row[7], dm = (row[1] + row[2]) / 2;
-  const nLim = ball ? row[8] * SEAL[inp.seal].f : row[8];
+function checkBearing(M, S, row, Fr, Fa, theta, maxB) {
+  const ball = S.type === 'DGBB', inp = M.inp, N = M.N;
+  const C = row[4] * 1000, C0 = row[5] * 1000, nRef = row[7] || row[8], dm = (row[1] + row[2]) / 2;
+  const nLim = ball ? nLimOf(S, row, inp.seal) : row[8];
   let P = Fr, X = 1, Y = 0, e = null;
   if (ball) {
     const tb = EY[inp.clr] || EY.CN, r = (row[10] || S.f0) * Fa / C0;
@@ -358,7 +643,7 @@ function checkBearing(M, series, row, Fr, Fa, theta, maxB) {
   const p = ball ? 3 : 10 / 3, a1 = A1[inp.rel] || 1;
   const L10h = a1 * 1e6 / (60 * N) * Math.pow(C / P, p);
   const P0 = ball ? Math.max(0.6 * Fr + 0.5 * Fa, Fr) : Fr, s0 = C0 / Math.max(P0, 1);
-  const nAllow = ball ? nLim : Math.min(nLim, nRef);
+  const nAllow = nLimOf(S, row, inp.seal);
   const Frm = 1000 * (ball ? S.kr * Math.pow(inp.nu * N / 1000, 2 / 3) * (dm / 100) ** 2
                             : S.kr * (6 + 4 * N / nRef) * (dm / 100) ** 2);
   const Feff = ball ? Fr + Fa : Fr;
@@ -368,18 +653,19 @@ function checkBearing(M, series, row, Fr, Fa, theta, maxB) {
   if (maxB != null && isFinite(maxB)) ok.fit = row[3] <= maxB + 1e-9;
   const fails = Object.keys(ok).filter(k => !ok[k]);
   const hard = fails.filter(k => !(M.ignoreSpeed && k === 'speed'));
-  const sfx = ball ? (SEAL[inp.seal].sfx + (inp.clr === 'C3' ? '/C3' : '')) : (inp.clr === 'C3' ? '/C3' : '');
-  return { series, type: S.type, desig: row[0], full: 'SKF ' + row[0] + sfx, d: row[1], D: row[2], B: row[3], C, C0, Pu: row[6] * 1000,
+  const sfx = S.maker === 'SKF' ? (ball ? SEAL[inp.seal].sfx : '') + (inp.clr === 'C3' ? '/C3' : '')
+    : ball ? (inp.seal === '2Z' ? 'ZZ' : inp.seal === '2RSH' ? (S.maker === 'NTN' ? 'LLU' : 'DDU') : '') + (inp.clr === 'C3' ? 'C3' : '')
+    : (inp.clr === 'C3' ? ' C3' : '');
+  return { series: S.key, maker: S.maker, sname: S.series, type: S.type, desig: row[0], full: S.maker + ' ' + row[0] + sfx, d: row[1], D: row[2], B: row[3], C, C0, Pu: row[6] == null ? null : row[6] * 1000,
     nRef, nLim, nAllow, mass: row[9], Fr, Fa, P, X, Y, e, L10h, s0, Frm, Feff, theta, thAllow, A, ok, fails, pass: hard.length === 0, row };
 }
 
-const PREF = { loc: ['62', '63', '60'], spring: ['62', '63', '60'], float: ['62', '63', '60', 'NU2', 'NU3'], crb: ['NU2', 'NU3'] };
+const ROLEKIND = { loc: 'ball', spring: 'ball', float: 'any', crb: 'crb' };
 function pickAt(M, role, Fr, Fa, theta, bore, maxB) {
   const tried = [];
-  for (const s of PREF[role]) {
-    const row = rowAt(s, bore); if (!row) continue;
-    const c = checkBearing(M, s, row, Fr, Fa, theta, maxB); tried.push(c);
-    if (c.pass) return { chosen: c, tried };
+  for (const c of candList(M, bore, ROLEKIND[role])) {
+    const ch = checkBearing(M, c.S, c.row, Fr, Fa, theta, maxB); tried.push(ch);
+    if (ch.pass) return { chosen: ch, tried };
   }
   return { chosen: null, tried };
 }
@@ -390,7 +676,7 @@ function selectArrangement(M, R, th, bores, maxBs) {
   bores = bores || R.map(() => M.bore); maxBs = maxBs || R.map(() => Infinity);
   const bore = bores[0];
   const FaExt = inp.Fax + (inp.vertical ? M.Wtot : 0);
-  const bOut = Math.min(bores[0], bores[n - 1]), rOut = rowAt('62', bOut), kMin = Math.min(inp.kpre * bOut * 1000, rOut ? rOut[4] * 10 : Infinity), kMax = inp.kpreMax * Math.max(bores[0], bores[n - 1]) * 1000;
+  const bOut = Math.min(bores[0], bores[n - 1]), rOut = refRow(bOut), kMin = Math.min(inp.kpre * bOut * 1000, rOut ? rOut[4] * 10 : Infinity), kMax = inp.kpreMax * Math.max(bores[0], bores[n - 1]) * 1000;
   const configs = [];
   const roleSets = [
     { name: 'A', roles: R.map((_, i) => i === 0 ? 'loc' : i === n - 1 ? 'spring' : 'float'), spring: true,
@@ -421,11 +707,11 @@ function selectArrangement(M, R, th, bores, maxBs) {
       Fpre = nF;
     }
     if (inp.same && bores.every(b => b === bores[0])) {   // force one identical bearing size at every position
-      const cands = PREF.float.filter(s => rs.roles.every(r => PREF[r].includes(s)));
+      const kinds = rs.roles.map(r => ROLEKIND[r]);
+      const cands = candList(M, bore, 'any').filter(c => kinds.every(k => k === 'any' || (k === 'ball') === (c.S.type === 'DGBB')));
       let best = null;
-      for (const s of cands) {
-        const row = rowAt(s, bore); if (!row) continue;
-        const cs = rs.roles.map((role, i) => checkBearing(M, s, row, R[i], role === 'loc' ? FaExt + Fpre : role === 'spring' ? Fpre : 0, th[i], maxBs[i]));
+      for (const c of cands) {
+        const cs = rs.roles.map((role, i) => checkBearing(M, c.S, c.row, R[i], role === 'loc' ? FaExt + Fpre : role === 'spring' ? Fpre : 0, th[i], maxBs[i]));
         if (cs.every(c => c.pass)) { best = cs; break; }
       }
       picks = picks.map((p, i) => ({ chosen: best ? best[i] : null, tried: p.tried }));
@@ -443,7 +729,7 @@ function evaluate(M, posIn, opt) {
   opt = opt || {};
   const pos = posIn.slice().sort((a, b) => a - b), n = pos.length, inp = M.inp;
   const bores = pos.map(p => M.boreAt ? M.boreAt(p) : M.bore), maxBs = pos.map(p => M.maxBAt ? M.maxBAt(p) : Infinity);
-  const r62 = b => rowAt('62', b) || rowAt('62', clamp(b, 10, 100));
+  const r62 = b => refRow(b) || refRow(stdBore(b));
   let kb = pos.map((p, k) => 1 / (1 / bearingK(r62(bores[k]), 'DGBB', M.Wtot / n, 0) + 1 / M.kh));
   let F, R, th, sel, prevSig = '';
   for (let it = 0; it < 5; it++) {
@@ -657,11 +943,13 @@ function antinode(M, ev, allowCore) {
 
 function speedLimits(M) {   // largest bore in each series whose allowable speed covers N
   const out = [];
-  for (const s of ['60', '62', '63', 'NU2', 'NU3']) {
-    const S = CAT[s];
-    const ok = S.rows.filter(r => M.N <= (S.type === 'DGBB' ? r[8] * SEAL[M.inp.seal].f : Math.min(r[7], r[8])));
-    if (ok.length) { const r = ok[ok.length - 1]; out.push({ series: s, desig: r[0], bore: r[1] }); }
+  const mk = makersOf(M.inp);
+  for (const S of Object.values(CAT)) {
+    if (!mk.includes(S.maker)) continue;
+    const ok = S.rows.filter(r => { const n = nLimOf(S, r, M.inp.seal); return n != null && M.N <= n; });
+    if (ok.length) { const r = ok[ok.length - 1]; out.push({ series: S.maker + ' ' + S.series, desig: r[0], bore: r[1] }); }
   }
+  out.sort((a, b) => b.bore - a.bore);
   return out;
 }
 
@@ -685,7 +973,7 @@ function run(inp, cb) {
   const nMax = Math.max(2, Math.min(6, M.inp.nMax));
   // speed pre-check: is any catalogue bearing at this bore rated for N?
   const lims = speedLimits(M);
-  const boreOK = ['62', '63', '60', 'NU2', 'NU3'].some(s => { const r = rowAt(s, M.bore); return r && M.N <= (CAT[s].type === 'DGBB' ? r[8] * SEAL[M.inp.seal].f : Math.min(r[7], r[8])); });
+  const boreOK = candList(M, M.bore, 'any').some(c => M.N <= nLimOf(c.S, c.row, M.inp.seal));
   if (!boreOK) { M.ignoreSpeed = true; out.speedIssue = { bore: M.bore, N: M.N, seal: M.inp.seal, lims }; }
   const passes = M.inp.core === 'always' ? [true] : M.inp.core === 'never' ? [false] : [false, true];
   const bestBy = {};
@@ -772,8 +1060,11 @@ function detail(M, ev, rec) {
   const Nc1noUMP = F0.unstable ? null : Math.sqrt(Math.max(F0.lams[0], 0)) * 60 / (2 * PI);
   const sel = ev.sel;
   const bearings = ev.pos.map((p, i) => {
-    const pk = sel.picks[i], c = pk.chosen;
-    return { x: p * 1000, fromNDE: (M.L - p) * 1000, role: sel.roles[i], chosen: c && strip(c), tried: pk.tried.map(strip),
+    const pk = sel.picks[i], c = pk.chosen, bore = ev.bores ? ev.bores[i] : M.bore, maxB = M.maxBAt ? M.maxBAt(p) : Infinity;
+    // every catalogue bearing that also passes at this position, same loads and axial duty
+    const alts = c ? candList(M, bore, ROLEKIND[sel.roles[i]]).map(e => checkBearing(M, e.S, e.row, ev.R[i], c.Fa, ev.th[i], maxB))
+      .filter(a => a.pass).map(a => ({ full: a.full, maker: a.maker, sname: a.sname, D: a.D, B: a.B, C: a.C, L10h: a.L10h, mass: a.mass, nAllow: a.nAllow })) : [];
+    return { x: p * 1000, fromNDE: (M.L - p) * 1000, role: sel.roles[i], chosen: c && strip(c), tried: pk.tried.map(strip), alts, bore,
       R: ev.R[i], th: ev.th[i], k: ev.kb[i] };
   });
   const regions = regionLoads(M, ev, defl), cap = capacity(M, ev);
@@ -809,7 +1100,7 @@ function fixedCheck(M, pos, kb, picks) {
   if (worst && worst.SF < inp.SFt) fails.push({ k: 'fatigue', x: worst.x * 1000, why: worst.why });
   picks.forEach((c, i) => {
     if (!c || !c.row) return;
-    const ch = checkBearing(M, c.series, c.row, R[i], c.Fa, th[i]);
+    const ch = checkBearing(M, CAT[c.series], c.row, R[i], c.Fa, th[i]);
     for (const f of ['life', 's0', 'slope']) if (!ch.ok[f]) fails.push({ k: f, i });
   });
   return { pass: fails.length === 0, fails, Nc1 };
@@ -884,42 +1175,65 @@ function qNotch(rmm, Sut, tors, mat) {
   const sa = tors ? 0.190 - 2.51e-3 * S + 1.35e-5 * S * S - 2.67e-8 * S ** 3 : 0.246 - 3.08e-3 * S + 1.51e-5 * S * S - 2.67e-8 * S ** 3;
   return 1 / (1 + Math.max(sa, 0.005) / Math.sqrt(Math.max(rmm, 0.05) / 25.4));
 }
-const ROLES = { coupling: 'Drive end (coupling)', plain: 'Plain / shoulder', seat: 'Bearing seat', core: 'Rotor core seat' };
-
+const ROLES = { coupling: 'Coupling', plain: 'Plain', seat: 'Bearing seat', core: 'Rotor core' };
+// older saves marked each step's role; turn them into coupling / core step numbers
+function legacySteps(raw) {
+  if (!raw.segs || !raw.segs.some(g => g.role)) return raw;
+  const o = Object.assign({}, raw);
+  let cpl = 0; for (const g of raw.segs) { if (g.role === 'coupling') cpl++; else break; }
+  const core = raw.segs.findIndex(g => g.role === 'core');
+  if (o.cplSteps == null) o.cplSteps = cpl;
+  if (o.coreStep == null) o.coreStep = core >= 0 ? core + 1 : 'auto';
+  o.segs = raw.segs.map(g => ({ d: g.d, L: g.L, r: g.r, key: g.key }));
+  return o;
+}
+function coreIndex(S, core, cpl) {   // 1-based step number, 0 = no core
+  if (core === 0 || core === '0' || core === 'none') return 0;
+  const k = +core; if (Number.isInteger(k) && k >= 1 && k <= S.length) return k;
+  // auto: the largest-diameter step after the coupling among the long ones (at least a quarter of the longest), then the longest
+  const rest = S.map((g, i) => ({ g, i })).filter(o => o.i >= cpl), Lmax = Math.max(0, ...rest.map(o => o.g.L));
+  let best = -1;
+  rest.filter(o => o.g.L >= 0.25 * Lmax).forEach(({ g, i }) => { if (best < 0 || g.d > S[best].d + 1e-9 || (Math.abs(g.d - S[best].d) <= 1e-9 && g.L > S[best].L)) best = i; });
+  return best + 1;
+}
 function makeSteppedModel(inpRaw) {
   const mm = 1e-3;
+  inpRaw = legacySteps(inpRaw);
   let x = 0;
   const S = (inpRaw.segs || []).filter(g => +g.L > 0 && +g.d > 0).map((g, i) => {
-    const o = { row: i + 1, role: ROLES[g.role] ? g.role : 'plain', d: +g.d, L: +g.L, r: g.r === '' || g.r == null ? 1 : +g.r, key: !!g.key, x0: x, x1: x + +g.L };
+    const o = { row: i + 1, d: +g.d, L: +g.L, r: g.r === '' || g.r == null ? 1 : +g.r, key: !!g.key, x0: x, x1: x + +g.L };
     x += +g.L; return o;
   });
   if (!S.length) throw new Error('Enter at least one shaft step.');
   const Lmm = x;
-  S.forEach(g => { g.bore = g.role === 'seat' ? stdBore(g.d) : null; g.dm = g.role === 'seat' ? g.bore : g.d; });
-  const cores = S.filter(g => g.role === 'core');
-  let E = 0; for (const g of S) { if (g.role === 'coupling') E = g.x1; else break; }
-  const dCore = cores.length ? Math.max(...cores.map(g => g.d)) : Math.max(...S.map(g => g.d));
-  const c0 = cores.length ? Math.min(...cores.map(g => g.x0)) : 0, c1 = cores.length ? Math.max(...cores.map(g => g.x1)) : 0;
-  const seats = S.filter(g => g.role === 'seat');
+  const cpl = clamp(Math.round(inpRaw.cplSteps == null ? 1 : +inpRaw.cplSteps) || 0, 0, Math.max(0, S.length - 1));
+  const core = coreIndex(S, inpRaw.coreStep == null ? 'auto' : inpRaw.coreStep, cpl);
+  S.forEach((g, i) => { g.role = i < cpl ? 'coupling' : i + 1 === core ? 'core' : 'plain'; g.bore = isBore(g.d); g.dm = g.d; });
+  const cg = core ? S[core - 1] : null;
+  const E = cpl ? S[cpl - 1].x1 : 0;
+  const dCore = cg ? cg.d : Math.max(...S.map(g => g.d));
+  const c0 = cg ? cg.x0 : 0, c1 = cg ? cg.x1 : 0;
   const raw = clean(inpRaw);
   const pseudo = Object.assign({}, raw, { d: dCore, L: Lmm, E: E, Ls: c1 - c0, xr: (c0 + c1) / 2, cEW: 0, cNDE: 0, stockD: Math.max(...S.map(g => g.d)) });
-  delete pseudo.segs;
-  if (!cores.length) pseudo.mr = 0;
-  if (raw.kh == null) pseudo.kh = Math.round(200 * (seats.length ? seats.reduce((a, g) => a + g.bore, 0) / seats.length : dCore) / 40);
+  delete pseudo.segs; delete pseudo.cplSteps; delete pseudo.coreStep;
+  if (!cg) pseudo.mr = 0;
+  const seatBores = S.filter(g => g.role === 'plain' && g.bore).map(g => g.bore);
+  if (raw.kh == null) pseudo.kh = Math.round(200 * (seatBores.length ? seatBores.reduce((a, b) => a + b, 0) / seatBores.length : dCore) / 40);
   const M = makeModel(pseudo);
-  M.stepped = true;
+  M.inp.cplSteps = cpl; M.inp.coreStep = inpRaw.coreStep == null ? 'auto' : inpRaw.coreStep;
+  M.stepped = true; M.cpl = cpl; M.core = core;
   M.segs = S.map(g => Object.assign({}, g, { x0: g.x0 * mm, x1: g.x1 * mm }));
-  if (!cores.length) { M.xs1 = M.xs2 = 0; M.Ls = 0; M.km = 0; M.Fump0 = 0; M.Fub = 0; }
+  if (!cg) { M.xs1 = M.xs2 = 0; M.Ls = 0; M.km = 0; M.Fump0 = 0; M.Fub = 0; }
   else { M.xs1 = c0 * mm; M.xs2 = c1 * mm; M.Ls = (c1 - c0) * mm; }
   M.xload = E > 0 ? E * mm / 2 : 0;
   const segAt = xx => { for (const g of M.segs) if (xx >= g.x0 - 1e-12 && xx < g.x1 - 1e-12) return g; return M.segs[M.segs.length - 1]; };
+  M.segAt = segAt;
   M.dAt = xx => segAt(xx).dm * mm;
-  M.seats = M.segs.filter(g => g.role === 'seat');
-  M.boreAt = xx => { const g = segAt(xx); return g.role === 'seat' ? g.bore : stdBore(g.dm); };
-  M.maxBAt = xx => { const g = segAt(xx); return g.role === 'seat' ? g.L : Infinity; };
-  M.bore = seats.length ? seats[0].bore : stdBore(dCore);
+  M.boreAt = xx => { const g = segAt(xx); return g.bore || stdBore(g.d); };
+  M.maxBAt = xx => { const g = segAt(xx); return 2 * Math.min(xx - g.x0, g.x1 - xx) * 1000 + 1e-6; };   // widest bearing that fits the step around xx, mm
+  M.bore = seatBores.length ? seatBores[0] : stdBore(dCore);
   M.Wtot = (M.segs.reduce((a, g) => a + M.rho * PI / 4 * (g.dm * mm) ** 2 * g.L * mm, 0) + M.mr + M.mAtt) * g0;
-  const Sut = M.mat.Sut, inp = M.inp;
+  const Sut = M.mat.Sut;
   // stress raisers: shoulder fillets at every step, end-milled keyseats on keyed steps
   M.notchAt = xx => {
     const eps = 1e-7, a = segAt(Math.max(0, xx - eps)), b = segAt(Math.min(M.L - 1e-9, xx + eps));
@@ -943,89 +1257,187 @@ function combos(arr, k) {
   const rec = (st, acc) => { if (acc.length === k) { out.push(acc.slice()); return; } for (let i = st; i < arr.length; i++) { acc.push(arr[i]); rec(i + 1, acc); acc.pop(); } };
   rec(0, []); return out;
 }
-function seatWindow(M, g) {
-  const r = rowAt('62', g.bore) || rowAt('60', g.bore), B = (r ? r[3] : 10) * 1e-3;
-  const a = g.x0 + B / 2, b = g.x1 - B / 2;
-  return a <= b ? [a, b] : [(g.x0 + g.x1) / 2, (g.x0 + g.x1) / 2];
+const nCk = (n, k) => { let r = 1; for (let i = 1; i <= k; i++) r = r * (n - k + i) / i; return r; };
+
+// Which steps could carry a bearing, and where on them. Each step is judged on its own:
+// catalogue bore, long enough, a bearing can be slid on from a shaft end, not the coupling or core seat.
+function seatCandidates(M) {
+  const mm = 1e-3, S = M.segs, inp = M.inp;
+  return S.map((g, i) => {
+    const c = { row: g.row, d: g.d, L: g.L, bore: g.bore, ok: false, why: '' };
+    if (g.role === 'coupling') { c.why = 'carries the coupling'; return c; }
+    if (g.role === 'core') { c.why = 'carries the rotor core'; return c; }
+    if (!g.bore) {
+      const lo = [...BORES].reverse().find(b => b < g.d), hi = BORES.find(b => b > g.d);
+      c.why = `Ø${fmtN(g.d)} is not a catalogue bore` + (lo || hi ? ` (nearest: ${[lo, hi].filter(Boolean).map(b => 'Ø' + b).join(' or ')})` : '');
+      return c;
+    }
+    const L = candList(M, g.bore, 'any');
+    if (!L.length) { c.why = `no ${g.bore} mm bearing in the selected catalogues with ${inp.seal === 'open' ? 'open' : inp.seal === '2Z' ? 'shields (2Z)' : 'contact seals'}`; return c; }
+    const Bmin = Math.min(...L.map(e => e.row[3]));
+    if (g.L + 1e-9 < Bmin) { c.why = `too short: the narrowest ${g.bore} mm bearing is ${Bmin} mm wide`; return c; }
+    const left = S.slice(0, i), right = S.slice(i + 1);
+    const fromL = left.every(h => h.d <= g.bore + 1e-9), fromR = right.every(h => h.d <= g.bore + 1e-9);
+    if (!fromL && !fromR) { c.why = `larger steps on both sides stop a bearing being slid on`; return c; }
+    const bigR = right.length && right[0].d > g.bore + 1e-9, bigL = left.length && left[left.length - 1].d > g.bore + 1e-9;
+    // mount from one end and locate against the shoulder on the far side
+    let from = null, shoulder = null;
+    const sideCore = M.core ? (g.x1 <= M.xs1 + 1e-9 ? 'DE' : g.x0 >= M.xs2 - 1e-9 ? 'NDE' : null) : null;
+    const opts = [];
+    if (fromL) opts.push({ from: 'DE', shoulder: bigR ? 'right' : null });
+    if (fromR) opts.push({ from: 'NDE', shoulder: bigL ? 'left' : null });
+    const pick = opts.find(o => o.shoulder && ((sideCore === 'DE' && o.shoulder === 'right') || (sideCore === 'NDE' && o.shoulder === 'left'))) || opts.find(o => o.shoulder) || opts[0];
+    from = pick.from; shoulder = pick.shoulder;
+    const Bref = (L.find(e => e.row[3] <= g.L + 1e-9) || L[0]).row[3];
+    const w0 = g.x0 + Bmin * mm / 2, w1 = g.x1 - Bmin * mm / 2;
+    const home = shoulder === 'right' ? g.x1 - Bref * mm / 2 : shoulder === 'left' ? g.x0 + Bref * mm / 2 : (g.x0 + g.x1) / 2;
+    const speedOK = L.some(e => M.N <= nLimOf(e.S, e.row, inp.seal));
+    Object.assign(c, { ok: true, from, shoulder, side: sideCore, win: [Math.min(w0, w1), Math.max(w0, w1)], home: clamp(home, Math.min(w0, w1), Math.max(w0, w1)), Bmin, speedOK,
+      why: `${g.bore} mm bearing, slid on from the ${from === 'DE' ? 'drive' : 'non-drive'} end` + (shoulder ? `, located against the step ${shoulder === 'right' ? g.row + 1 : g.row - 1} shoulder` : ', no shoulder (needs a circlip or locknut)') });
+    return c;
+  });
+}
+// how each bearing is located on its seat
+function placement(M, c, x, B) {
+  const mm = 1e-3, g = M.segs[c.row - 1];
+  let gap = null;
+  if (c.shoulder === 'right') gap = (g.x1 - (x + B * mm / 2)) / mm;
+  if (c.shoulder === 'left') gap = ((x - B * mm / 2) - g.x0) / mm;
+  const note = !c.shoulder ? 'no shoulder next to it: locate with a circlip or locknut'
+    : gap < 0.5 ? `against the shoulder of step ${c.shoulder === 'right' ? c.row + 1 : c.row - 1}`
+    : `${fmtN(gap)} mm from the shoulder of step ${c.shoulder === 'right' ? c.row + 1 : c.row - 1}: fill with a spacer sleeve, or use a circlip`;
+  return { row: c.row, x: x / mm, from: c.from, shoulder: c.shoulder, gap: gap == null ? null : Math.max(0, gap), note };
+}
+function seatHint(M, side) {
+  const onSide = g => side === 'DE' ? g.x1 <= M.xs1 + 1e-9 : side === 'NDE' ? g.x0 >= M.xs2 - 1e-9 : true;
+  const S = M.segs.filter(g => g.role === 'plain' && onSide(g));
+  if (!S.length) return side ? `There is no step between the ${side === 'DE' ? 'coupling' : 'non-drive end'} and the rotor core. Add one for a bearing.` : 'Add steps for bearing seats.';
+  // the step whose diameter is closest to a catalogue bore
+  let best = null;
+  for (const g of S) for (const b of BORES) { const dd = Math.abs(b - g.d) / g.d; if (!best || dd < best.dd) best = { g, b, dd }; }
+  const g = best.g, lo = [...BORES].reverse().find(b => b < g.d - 0.01), hi = BORES.find(b => b > g.d + 0.01);
+  const opts = g.bore ? [] : [lo, hi].filter(Boolean);
+  const Bs = (opts.length ? opts : [best.b]).flatMap(b => candList(M, b, 'any').map(e => e.row[3])), Bmin = Bs.length ? Math.min(...Bs) : null;
+  return `For example, step ${g.row} is Ø${fmtN(g.d)} × ${fmtN(g.L)} mm` + (opts.length ? `: make it ${opts.map(b => 'Ø' + b).join(' or ')} (catalogue bores)` : '') +
+    (Bmin ? `, at least ${Bmin} mm long` : '') + `, with no larger step between it and the ${side === 'NDE' ? 'non-drive' : 'drive'} end so a bearing can be slid on.`;
 }
 
 function runStepped(inp, cb) {
   const t0 = Date.now();
   const M = makeSteppedModel(inp);
-  const out = { stepped: true, model: summariseModel(M), perN: [], warnings: matNotes(M), segs: M.segs.map(g => ({ row: g.row, role: g.role, d: g.d, L: g.L, r: g.r, key: g.key, x0: g.x0 * 1000, x1: g.x1 * 1000, bore: g.bore })) };
-  // input checks that do not need analysis
-  M.segs.forEach((g, i) => {
-    if (g.role !== 'seat') return;
-    if (g.d > 104.999) out.warnings.push({ row: g.row, t: `Seat Ø${g.d} is above the 100 mm largest bore in the catalogue tables. It is analysed as Ø100.` });
-    else if (Math.abs(g.d - g.bore) > 1e-6) out.warnings.push({ row: g.row, t: `Seat Ø${g.d} is not a standard bearing bore. It is analysed as Ø${g.bore} (machine the seat to Ø${g.bore} k5/m5) or change it to the next size up.` });
-    const left = M.segs.slice(0, i).map(s => s.dm), right = M.segs.slice(i + 1).map(s => s.dm);
-    const okL = !left.length || Math.max(...left) <= g.bore + 1e-9, okR = !right.length || Math.max(...right) <= g.bore + 1e-9;
-    if (!okL && !okR) out.warnings.push({ row: g.row, t: `A bearing on seat ${g.row} cannot be slid on from either end: larger steps block both sides. Make the steps on one side no larger than Ø${g.bore}, or plan a split design.` });
-    const nb = [M.segs[i - 1], M.segs[i + 1]].filter(Boolean);
-    if (!nb.some(s => s.dm > g.bore + 1e-9)) out.warnings.push({ row: g.row, t: `Seat ${g.row} has no shoulder on either side to locate the bearing. Add a shoulder, or use a circlip or locknut.` });
-  });
-  const seats = M.seats;
-  const small = seats.filter(g => g.d < BORES[0]);
-  if (small.length) { out.seatIssue = `Bearing seat${small.length > 1 ? 's' : ''} at step ${small.map(g => g.row).join(', ')} ${small.length > 1 ? 'are' : 'is'} below Ø${BORES[0]} mm, the smallest bore in the SKF tables used here (SKF 623). Make bearing seats at least Ø${BORES[0]} mm.`; out.ms = Date.now() - t0; return out; }
-  if (seats.length < 2) { out.seatIssue = 'Mark at least two steps as bearing seats.'; out.ms = Date.now() - t0; return out; }
-  if (M.Ls > 0 && (!seats.some(g => g.x1 <= M.xs1 + 1e-9) || !seats.some(g => g.x0 >= M.xs2 - 1e-9))) {
-    out.seatIssue = 'The rotor core needs at least one bearing seat on each side of it.'; out.ms = Date.now() - t0; return out;
+  const out = { stepped: true, model: summariseModel(M), perN: [], warnings: matNotes(M), cpl: M.cpl, core: M.core,
+    segs: M.segs.map(g => ({ row: g.row, role: g.role, d: g.d, L: g.L, r: g.r, key: g.key, x0: g.x0 * 1000, x1: g.x1 * 1000, bore: g.bore })) };
+  const done = () => { out.ms = Date.now() - t0; return out; };
+  const all = seatCandidates(M);
+  out.cands = all.map(c => ({ row: c.row, ok: c.ok, why: c.why, bore: c.bore, from: c.from, shoulder: c.shoulder, side: c.side, speedOK: c.speedOK }));
+  let seats = all.filter(c => c.ok);
+  const sideOK = L => !M.core || (L.some(c => c.side === 'DE') && L.some(c => c.side === 'NDE'));
+  const enough = L => M.core ? sideOK(L) : L.length >= 2;
+  if (!enough(seats)) {
+    if (M.core) {
+      const miss = ['DE', 'NDE'].filter(sd => !seats.some(c => c.side === sd));
+      out.seatIssue = `No step on the ${miss.map(sd => sd === 'DE' ? 'drive-end' : 'non-drive-end').join(' or ')} side of the rotor core can carry a bearing. ` + miss.map(sd => seatHint(M, sd)).join(' ');
+    } else out.seatIssue = 'Fewer than two steps can carry a bearing. ' + seatHint(M, null);
+    return done();
   }
-  const lims = speedLimits(M);
-  const badSpeed = seats.filter(g => !['62', '63', '60', 'NU2', 'NU3'].some(sr => { const r = rowAt(sr, g.bore); return r && M.N <= (CAT[sr].type === 'DGBB' ? r[8] * SEAL[M.inp.seal].f : Math.min(r[7], r[8])); }));
-  if (badSpeed.length) { M.ignoreSpeed = true; out.speedIssue = { seats: badSpeed.map(g => g.row), bores: badSpeed.map(g => g.bore), N: M.N, seal: M.inp.seal, lims }; }
+  // speed: drop seats whose bore has no bearing rated for N, unless that leaves too few
+  const slow = seats.filter(c => !c.speedOK);
+  if (slow.length) {
+    const fast = seats.filter(c => c.speedOK);
+    if (enough(fast)) { seats = fast; slow.forEach(c => { const o = out.cands.find(k => k.row === c.row); o.ok = false; o.why = `no ${c.bore} mm bearing is rated for ${M.N} r/min`; }); }
+    else { M.ignoreSpeed = true; out.speedIssue = { seats: slow.map(c => c.row), bores: slow.map(c => c.bore), N: M.N, seal: M.inp.seal, lims: speedLimits(M) }; }
+  }
+  const straddles = sub => !M.core || (sub.some(c => c.side === 'DE') && sub.some(c => c.side === 'NDE'));
+  const locPen = (sub, pos) => sub.reduce((a, c, i) => a + (c.shoulder ? 0.08 * Math.min(1, Math.abs(pos[i] - c.home) * 1000 / 20) : 0.03), 0) / sub.length;
   const nMax = Math.max(2, Math.min(seats.length, M.inp.nMax || 5));
-  let rec = null, bestAll = null;
-  const trace = []; let evals = 0;
+  let rec = null, bestAll = null, evals = 0;
+  const trace = [];
+  const posOf = (sub, u) => sub.map((c, i) => c.win[0] + (c.win[1] - c.win[0]) * u[i]);
+  const uHome = sub => sub.map(c => c.win[1] - c.win[0] > 1e-9 ? (c.home - c.win[0]) / (c.win[1] - c.win[0]) : 0.5);
+  const score = (sub, u, k) => {
+    evals++;
+    const pos = posOf(sub, u), ev = evaluate(M, pos, {});
+    ev.obj += locPen(sub, pos); ev.seatsUsed = sub.map(c => c.row); ev.sub = sub;
+    if (!bestAll || ev.obj < bestAll.obj) { bestAll = ev; trace.push({ i: evals, obj: ev.obj, Nc1: ev.Nc1, n: k }); }
+    return ev;
+  };
+  let prevTop = [];
   for (let k = 2; k <= nMax; k++) {
+    // stage 1: every combination of seats (or, when there are very many, the best smaller layouts plus one more seat), bearings at their home spots
+    let subs;
+    if (k === 2 || nCk(seats.length, k) <= 250) subs = combos(seats, k);
+    else {
+      const seen = new Set(); subs = [];
+      for (const t of prevTop) for (const c of seats) { if (t.includes(c)) continue; const s2 = [...t, c].sort((a, b) => a.row - b.row), key = s2.map(c => c.row).join(','); if (!seen.has(key)) { seen.add(key); subs.push(s2); } }
+    }
+    subs = subs.filter(straddles);
+    if (!subs.length) continue;
+    const ranked = subs.map(sub => ({ sub, ev: score(sub, uHome(sub), k) })).sort((a, b) => a.ev.obj - b.ev.obj);
+    if (cb) cb({ stage: 'search', n: k, evals });
+    // stage 2: slide each bearing back and forth along its step for the most promising combinations
     let bestK = null;
-    for (const sub of combos(seats, k)) {
-      if (M.Ls > 0 && (!sub.some(g => g.x1 <= M.xs1 + 1e-9) || !sub.some(g => g.x0 >= M.xs2 - 1e-9))) continue;
-      const win = sub.map(g => seatWindow(M, g));
-      const posOf = u => win.map((w, i) => w[0] + (w[1] - w[0]) * u[i]);
-      let best = null;
-      const f = u => { evals++; const ev = evaluate(M, posOf(u), {}); if (!best || ev.obj < best.obj) { best = ev; best.seatsUsed = sub.map(g => g.row); } if (!bestAll || ev.obj < bestAll.obj) { bestAll = ev; trace.push({ i: evals, obj: ev.obj, Nc1: ev.Nc1, n: k }); } return ev.obj; };
-      const dim = k, free = win.map(w => w[1] - w[0] > 1e-6);
-      // coarse grid over the movable seats, then back-and-forth pattern search inside each seat
-      const g1 = free[0] ? [0, 0.25, 0.5, 0.75, 1] : [0.5];
-      let u = Array(dim).fill(0.5), fu = 1e9;
-      if (dim === 2) { const g2 = free[1] ? [0, 0.25, 0.5, 0.75, 1] : [0.5]; for (const a of g1) for (const b of g2) { const o = f([a, b]); if (o < fu) { fu = o; u = [a, b]; } } }
-      else fu = f(u);
+    for (const { sub, ev: e0 } of ranked.slice(0, k === 2 ? 6 : 4)) {
+      let u = uHome(sub), best = e0;
+      const free = sub.map(c => c.win[1] - c.win[0] > 1e-6);
       let step = 0.25;
-      while (step > 0.01 && evals < 4000) {
+      while (step > 0.01 && evals < 6000) {
         let moved = false;
-        for (let i = 0; i < dim; i++) { if (!free[i]) continue; for (const sg of [1, -1]) { const v = u.slice(); v[i] = clamp(v[i] + sg * step, 0, 1); if (v[i] === u[i]) continue; const fv = f(v); if (fv < fu - 1e-9) { u = v; fu = fv; moved = true; } } }
+        for (let i = 0; i < k; i++) { if (!free[i]) continue; for (const sg of [1, -1]) { const v = u.slice(); v[i] = clamp(v[i] + sg * step, 0, 1); if (v[i] === u[i]) continue; const e = score(sub, v, k); if (e.obj < best.obj - 1e-9) { u = v; best = e; moved = true; } } }
         if (!moved) step /= 2;
       }
-      if (best && (!bestK || best.obj < bestK.obj)) bestK = best;
+      if (!bestK || best.obj < bestK.obj) bestK = best;
       if (cb) cb({ stage: 'search', n: k, evals });
     }
+    prevTop = ranked.slice(0, 8).map(r => r.sub);
     if (!bestK) continue;
     out.perN.push({ n: k, feasible: bestK.feasible, obj: bestK.obj, fails: bestK.fails, Nc1: bestK.Nc1, Lsys: bestK.Lsys, yCore: bestK.yCore * 1e6,
-      pos: bestK.pos.map(p => p * 1000), seats: bestK.seatsUsed, evals, bearings: bestK.sel.picks.map(p => p.chosen ? p.chosen.desig : null) });
+      pos: bestK.pos.map(p => p * 1000), seats: bestK.seatsUsed, evals, combos: subs.length, bearings: bestK.sel ? bestK.sel.picks.map(p => p.chosen ? p.chosen.full : null) : [] });
     if (bestK.feasible) { rec = bestK; break; }
   }
   if (!rec) rec = bestAll;
-  out.traces = [{ n: 0, trace }];
+  // put each bearing flush against its shoulder using the width of the bearing actually chosen, if that is no worse
+  if (rec && rec.sub && rec.sel) {
+    const mm = 1e-3, snapped = rec.pos.slice();
+    rec.sub.forEach((c, i) => {
+      const ch = rec.sel.picks[i].chosen; if (!ch || !c.shoulder) return;
+      const g = M.segs[c.row - 1], x = c.shoulder === 'right' ? g.x1 - ch.B * mm / 2 : g.x0 + ch.B * mm / 2;
+      if (Math.abs(x - rec.pos[i]) * 1000 < 5 && x >= g.x0 + ch.B * mm / 2 - 1e-9 && x <= g.x1 - ch.B * mm / 2 + 1e-9) snapped[i] = x;
+    });
+    if (snapped.some((x, i) => x !== rec.pos[i])) {
+      evals++;
+      const e = evaluate(M, snapped, {}); e.obj += locPen(rec.sub, snapped);
+      if (e.feasible === rec.feasible && e.obj <= rec.obj + 0.01) { e.seatsUsed = rec.seatsUsed; e.sub = rec.sub; rec = e; }
+    }
+  }
+  out.traces = [{ n: 0, trace }]; out.evals = evals;
+  if (rec && rec.unstable) {
+    out.seatIssue = `Only steps ${seats.map(c => c.row).join(', ')} can carry a bearing, and every layout on them is unstable: the rotor core's unbalanced magnetic pull is stronger than the shaft and bearings can resist. Give a step nearer the core a catalogue bore that a bearing can be slid onto (see the table below), stiffen the shaft, or check the air gap and flux density under Assumptions.`;
+    return done();
+  }
   if (rec) {
     const fin = evaluate(M, rec.pos, { detail: true, h: M.L / 160, modes: 3 });
     out.result = detail(M, fin, { trace, grid: null, allowCore: false });
     out.result.seatsUsed = rec.seatsUsed;
+    out.result.place = rec.sub.map((c, i) => { const b = out.result.bearings[i], B = b.chosen ? b.chosen.B : c.Bmin; return placement(M, c, rec.pos[i], B); });
     if (M.ignoreSpeed) { out.result.feasible = false; if (!out.result.fails.includes('speed')) out.result.fails.push('speed'); }
     // per-step strength summary
     out.result.steps = M.segs.map(g => {
       const ns = fin.node.filter(n => n.x >= g.x0 - 1e-9 && n.x <= g.x1 + 1e-9 && Math.abs(n.d * 1000 - g.dm) < 1e-6);
       const w = ns.reduce((a, n) => (!a || n.SF < a.SF ? n : a), null);
       const dReq = ns.length ? Math.max(...ns.map(n => n.dReq * 1000)) : 0;
-      return { row: g.row, role: g.role, d: g.d, dm: g.dm, L: g.L, SF: w ? w.SF : null, x: w ? w.x * 1000 : null, M: w ? w.M : 0, T: w ? w.T : 0,
+      return { row: g.row, role: rec.seatsUsed.includes(g.row) ? 'seat' : g.role, d: g.d, dm: g.dm, L: g.L, SF: w ? w.SF : null, x: w ? w.x * 1000 : null, M: w ? w.M : 0, T: w ? w.T : 0,
         Kt: w ? w.Kt : 1, Kf: w ? w.Kf : 1, why: w ? w.why : '', dReq };
     });
-    // stiffness suggestion: scale every non-seat step until the critical speed passes with this layout
+    // stiffness suggestion: enlarge the steps that carry no bearing until the critical speed passes with this layout,
+    // never past a seat's bore on the path its bearing is slid along
     if (out.result.fails.some(f => f === 'crit' || f === 'defl')) {
+      const segsIn = M.segs.map(g => ({ d: g.d, L: g.L, r: g.r, key: g.key }));
+      const cap = segsIn.map(() => Infinity);
+      rec.sub.forEach(c => { const i = c.row - 1; for (let j = 0; j < segsIn.length; j++) if ((c.from === 'DE' && j < i) || (c.from === 'NDE' && j > i)) cap[j] = Math.min(cap[j], c.bore); });
       let ok = null;
       for (const fct of [1.05, 1.1, 1.15, 1.2, 1.3, 1.4, 1.5, 1.6]) {
-        const segs2 = inp.segs.map(g => g.role === 'seat' ? g : Object.assign({}, g, { d: Math.ceil(+g.d * fct) }));
-        const M2 = makeSteppedModel(Object.assign({}, inp, { segs: segs2, mr: M.mr, Dr: M.Dr * 1000, gap: M.gapmm, T: M.T, mAtt: M.mAtt }));
+        const segs2 = segsIn.map((g, j) => rec.seatsUsed.includes(j + 1) ? g : Object.assign({}, g, { d: Math.min(cap[j], Math.ceil(g.d * fct)) }));
+        const M2 = makeSteppedModel(Object.assign({}, inp, { segs: segs2, cplSteps: M.cpl, coreStep: M.core || 0, mr: M.mr, Dr: M.Dr * 1000, gap: M.gapmm, T: M.T, mAtt: M.mAtt }));
         const e2 = evaluate(M2, rec.pos, {});
         if (cb) cb({ stage: 'alt', d: Math.round((fct - 1) * 100) + '%' });
         if (!e2.fails.includes('crit') && !e2.fails.includes('defl')) { ok = { f: fct, segs: segs2.map(g => +g.d), Nc1: e2.Nc1 }; break; }
@@ -1033,11 +1445,10 @@ function runStepped(inp, cb) {
       out.scaleSuggest = ok;
     }
   }
-  out.ms = Date.now() - t0;
-  return out;
+  return done();
 }
 
-const API = { matFor, matKey, SeBase, runStepped, makeSteppedModel, ktFit, qNotch, KTB, ROLES, speedLimits, CAT, BORES, SEAL, EY, MATS, defaults, makeModel, evaluate, feModel, run, stdBore, rowAt, bearingK, checkBearing, optimiseN };
+const API = { MAKERS, seatCandidates, legacySteps, coreIndex, refRow, nLimOf, candList, isBore, BALL_ORDER, CRB_ORDER, SNAME, matFor, matKey, SeBase, runStepped, makeSteppedModel, ktFit, qNotch, KTB, ROLES, speedLimits, CAT, BORES, SEAL, EY, MATS, defaults, makeModel, evaluate, feModel, run, stdBore, rowAt, bearingK, checkBearing, optimiseN };
 if (typeof module !== 'undefined' && module.exports) module.exports = API;
 root.BearingEngine = API;
 // Web Worker entry

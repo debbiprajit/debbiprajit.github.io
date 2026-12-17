@@ -24,3 +24,7 @@ Verify final selections with SKF Bearing Select and a detailed rotordynamic anal
 Caching: each release bumps the `app-version` meta tag and the `?v=` query on `engine.js` and `report.js`. Open pages check for a newer version every five minutes and show a reload banner.
 
 Inputs on both pages include the shaft material (SS 420 +QT700, aluminium 7075-T6 or mild steel IS 2062 E250, at specification minimum strength) and the radial load on the coupling, in N. If the coupling load is left blank, it is estimated from the drive type and torque.
+
+Bearing catalogues (in order of preference): SKF (60, 62, 63 deep groove ball 3–100 mm; NU 2, NU 3 ECP cylindrical roller), NTN (62, 63 deep groove ball 10–120 mm, Electric Motor Handbook) and NSK (60, 62, 63 deep groove ball 10–120 mm; NU 2, 22, 3, 23 E cylindrical roller 20–120 mm, catalogue E1103 Part C). Each result also lists every other catalogue bearing that passes at the same position.
+
+Stepped shaft page: enter only the steps (diameter, length, optional fillet and keyseat) and which steps carry the coupling and the rotor core. The tool finds which steps can take a bearing (catalogue bore, long enough, can be slid on from a shaft end), then chooses how many bearings, which steps and where along each step.

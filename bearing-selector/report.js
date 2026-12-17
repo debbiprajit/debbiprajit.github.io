@@ -14,7 +14,7 @@ const T = s => String(s == null ? '' : s).replace(/≥/g, '>=').replace(/≤/g, 
   .replace(/…/g, '...').replace(/[\u00a0\u202f\u2009]/g, ' ').replace(/₁/g, '1').replace(/µ/g, 'u').replace(/[⁰⁴-⁹]/g, c => '^' + '0123456789'['⁰¹²³⁴⁵⁶⁷⁸⁹'.indexOf(c)]).replace(/[^\x00-\xff]/g, '?');
 const ROLE = { loc: 'locating', spring: 'axially free, wave spring', float: 'non-locating', crb: 'non-locating (NU)' };
 const FAIL = { crit: 'first critical speed too close to the speed range', slope: 'bearing misalignment too large', defl: 'rotor deflection too large for the air gap', fatigue: 'shaft safety factor too low', bearing: 'no catalogue bearing passes at one or more positions', geometry: 'bearings do not fit the shaft', speed: 'no catalogue bearing at this bore is rated for the speed' };
-const SROLE = { coupling: 'Drive end (coupling)', plain: 'Plain / shoulder', seat: 'Bearing seat', core: 'Rotor core seat' };
+const SROLE = { coupling: 'Coupling', plain: 'Plain', seat: 'Bearing seat', core: 'Rotor core seat' };
 const posName = (i, n) => i === 0 ? 'DE' : i === n - 1 ? 'NDE' : 'Mid ' + i;
 const DRIVE = { coupling: 'Flexible coupling', vbelt: 'V-belt', tbelt: 'Toothed belt', gear: 'Spur gear', none: 'None (integrated)', custom: 'Custom radial load' };
 const SEALS = { '2Z': 'Shields (-2Z)', open: 'Open', '2RSH': 'Contact seals (-2RSH)' };
@@ -84,7 +84,8 @@ async function makePdf(o) {   // o: {kind, inp, R, when, png:{data,w,h}|null, ur
   // key results
   const kv = [
     ['Bearings required', `${r.n}${r.n > 2 ? ' (statically indeterminate: line-bore the seats)' : ''}`],
-    [o.kind === 'stepped' ? 'Seats used, centre from DE face' : 'Positions from DE face', (o.kind === 'stepped' ? 'steps ' + r.seatsUsed.join(', ') + ' at ' : '') + sm.pos.map(v => fmt(v, 1)).join(', ') + ' mm'],
+    [o.kind === 'stepped' ? 'Bearing steps, centre from DE face' : 'Positions from DE face', (o.kind === 'stepped' ? 'steps ' + r.seatsUsed.join(', ') + ' at ' : '') + sm.pos.map(v => fmt(v, 1)).join(', ') + ' mm'],
+    ...(o.kind === 'stepped' && r.place ? [['How each bearing is fitted', r.place.map((p, i) => `${posName(i, r.n)}: slid on from the ${p.from === 'DE' ? 'drive' : 'non-drive'} end, ${p.note}`).join('; ')]] : []),
     ['Bearing selection', r.bearings.map((b, i) => `${posName(i, r.n)}: ${b.chosen ? b.chosen.full : 'none passes'} (${ROLE[b.role]})`).join('; ')],
     ['Arrangement', r.arrangement + (r.Fpre ? `; wave spring preload ${fmt(r.Fpre)} N` : '')],
     ['First critical speed', `${fmt(r.Nc1)} r/min (${fmt(r.Nc1 / m.N, 1)} x max speed; required >= ${fmt(m.Nreq)})`],
@@ -100,7 +101,9 @@ async function makePdf(o) {   // o: {kind, inp, R, when, png:{data,w,h}|null, ur
   // inputs
   head('Inputs and assumptions');
   if (o.kind === 'stepped') {
-    table(['Step', 'Role', 'Ø mm', 'Length mm', 'Fillet r mm', 'Keyseat'], (R.segs || []).map(g => [g.row, SROLE[g.role] || g.role, fmt(g.d, 1) + (g.bore && g.bore !== g.d ? ` (as ${g.bore})` : ''), fmt(g.L, 1), fmt(g.r, 1), g.key ? 'yes' : '']));
+    const used = (r && r.seatsUsed) || [], cand = R.cands || [];
+    table(['Step', 'Use', 'Ø mm', 'Length mm', 'Fillet r mm', 'Keyseat', 'Can carry a bearing?'], (R.segs || []).map(g => { const c = cand.find(k => k.row === g.row);
+      return [g.row, used.includes(g.row) ? 'Bearing seat' : SROLE[g.role] || g.role, fmt(g.d, 1), fmt(g.L, 1), fmt(g.r, 1), g.key ? 'yes' : '', c ? (c.ok ? 'yes' : 'no: ' + c.why) : '']; }));
   }
   const ins = [];
   if (o.kind !== 'stepped') ins.push(['Shaft diameter / length', `Ø${fmt(m.d, 1)} mm x ${fmt(m.L, 1)} mm (bearing bore ${m.bore} mm)`]);

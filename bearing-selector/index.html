@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="app-version" content="2026-12-17.5">
+<meta name="app-version" content="2026-12-17.6">
 <title>Motor shaft bearing selector</title>
-<meta name="claude:search" content="An engineering calculator for electric motor shafts: enter shaft diameter, length, maximum speed and rotor core mass, and it works out how many rolling bearings the shaft needs, where to place them and which SKF deep groove ball or cylindrical roller bearing to use. It runs a finite element rotordynamic model, checks critical speed, deflection, misalignment, shaft fatigue and ISO 281 bearing life, and shows the shaft drawing, charts and an iteration history. Also known as a bearing selection tool, shaft critical speed calculator or rotor bearing layout optimiser.">
+<meta name="claude:search" content="An engineering calculator for electric motor shafts: enter shaft diameter, length, maximum speed and rotor core mass, and it works out how many rolling bearings the shaft needs, where to place them and which deep groove ball or cylindrical roller bearing to use from the SKF, NTN and NSK catalogues. It runs a finite element rotordynamic model, checks critical speed, deflection, misalignment, shaft fatigue and ISO 281 bearing life, and shows the shaft drawing, charts and an iteration history. Also known as a bearing selection tool, shaft critical speed calculator or rotor bearing layout optimiser.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Spectral:wght@500;600&display=swap" rel="stylesheet">
 <style>
@@ -42,7 +42,7 @@ nav.scroll a.x{font-weight:600;border-bottom-color:#fff}
 </style>
 <header class="top band"><div class="wrap">
   <h1>Motor shaft bearing selector</h1>
-  <p>Enter the shaft diameter, length, maximum speed and rotor core mass. The tool searches bearing counts and positions on a rotordynamic model of the shaft and picks bearings from the SKF catalogue.</p>
+  <p>Enter the shaft diameter, length, maximum speed and rotor core mass. The tool searches bearing counts and positions on a rotordynamic model of the shaft and picks bearings from the SKF, NTN and NSK catalogues, in that order of preference.</p>
   <nav class="scroll" aria-label="Sections"><a href="#tool">Calculator</a><a href="#history">Last results</a><a href="#checks">Checks</a><a href="#bearings">Bearings</a><a href="#loads">Loads</a><a href="#dynamics">Rotordynamics</a><a href="#search">Placement search</a><a href="#method">Method</a><a class="x" href="stepped.html">Stepped shaft designer</a></nav>
 </div></header>
 
@@ -89,7 +89,7 @@ details.adv summary{cursor:pointer;font-weight:500;min-height:36px;display:flex;
   <form class="inputs" id="frm" autocomplete="off">
     <nav class="mode" aria-label="Shaft type"><a href="index.html" aria-current="page">Uniform shaft</a><a href="stepped.html">Stepped shaft</a></nav>
         <div class="main3">
-      <label class="f"><b>Shaft diameter</b>at the bearing seats<span class="inrow"><input id="d" type="number" inputmode="decimal" min="0.01" max="110" step="any" value="40" required><span>mm</span></span></label>
+      <label class="f"><b>Shaft diameter</b>at the bearing seats<span class="inrow"><input id="d" type="number" inputmode="decimal" min="0.01" max="130" step="any" value="40" required><span>mm</span></span></label>
       <label class="f"><b>Shaft length</b>overall, drive end to non-drive end<span class="inrow"><input id="L" type="number" inputmode="decimal" min="10" max="3000" step="any" value="480" required><span>mm</span></span></label>
       <label class="f"><b>Maximum speed</b>top of the 0 – n operating range<span class="inrow"><input id="N" type="number" inputmode="decimal" min="100" max="9000" step="any" value="6000" required><span>r/min</span></span></label>
       <label class="f"><b>Rotor core mass</b>laminations with bars or magnets, mounted on the shaft. Blank = estimate<span class="inrow"><input id="mr" type="number" inputmode="decimal" min="0" step="any" value="17"><span>kg</span></span></label>
@@ -173,6 +173,8 @@ details.tri summary{cursor:pointer;color:var(--acc);font-size:14px;min-height:32
   <h2 id="brgH">Bearings at each position</h2>
   <p class="lede" id="arr"></p>
   <div id="btab"></div>
+  <h3 style="margin-top:22px">Other bearings that would also work</h3>
+  <div id="alts"></div>
   <div id="tried"></div>
 </div></section>
 
@@ -244,7 +246,7 @@ details.tri summary{cursor:pointer;color:var(--acc);font-size:14px;min-height:32
 </style>
 <section class="band alt" id="method"><div class="wrap">
   <h2>Method, assumptions and limits</h2>
-  <p class="lede">The engineering basis, so results can be checked and signed off. Verify the final choice with SKF Bearing Select and a detailed rotordynamic analysis before release.</p>
+  <p class="lede">The engineering basis, so results can be checked and signed off. Verify the final choice with the bearing maker's own calculation tool (SKF Bearing Select, or NTN's or NSK's) and a detailed rotordynamic analysis before release.</p>
   <div class="meth">
     <div>
       <h3>1. Rotor model and material</h3>
@@ -260,7 +262,8 @@ details.tri summary{cursor:pointer;color:var(--acc);font-size:14px;min-height:32
     <div>
       <h3>5. Bearing rating (ISO 281, SKF)</h3>
       <p><span class="eq">L<sub>10h</sub> = a<sub>1</sub> · 10⁶/(60 n) · (C/P)<sup>p</sup></span>, with p = 3 for ball and 10/3 for roller bearings, evaluated at n<sub>max</sub>. <span class="eq">P = X F<sub>r</sub> + Y F<sub>a</sub></span> uses SKF's e, X, Y factors for Normal or C3 clearance. System life: <span class="eq">L<sub>sys</sub> = (Σ L<sub>i</sub><sup>−1.1</sup>)<sup>−1/1.1</sup></span>.</p>
-      <p>Each candidate must also pass: speed ≤ SKF limiting speed (shields ≈ 0.78×, contact seals ≈ 0.47× the open value), and for roller bearings also ≤ reference speed. Static safety s<sub>0</sub> = C<sub>0</sub>/P<sub>0</sub> ≥ 1.5. Minimum load: ball <span class="eq">F<sub>rm</sub> = k<sub>r</sub>(νn/1000)<sup>2/3</sup>(d<sub>m</sub>/100)²</span>, roller <span class="eq">F<sub>rm</sub> = k<sub>r</sub>(6 + 4n/n<sub>r</sub>)(d<sub>m</sub>/100)²</span> (kN). Slope must be within misalignment limits.</p>
+      <p>Each candidate must also pass: speed ≤ limiting speed for the chosen seal (SKF: shields ≈ 0.78×, contact seals ≈ 0.47× the open value; NTN and NSK: their grease limiting speed for that variant), and for roller bearings also ≤ reference speed. Static safety s<sub>0</sub> = C<sub>0</sub>/P<sub>0</sub> ≥ 1.5. Minimum load: ball <span class="eq">F<sub>rm</sub> = k<sub>r</sub>(νn/1000)<sup>2/3</sup>(d<sub>m</sub>/100)²</span>, roller <span class="eq">F<sub>rm</sub> = k<sub>r</sub>(6 + 4n/n<sub>r</sub>)(d<sub>m</sub>/100)²</span> (kN). Slope must be within misalignment limits.</p>
+      <p>Bearings come from three catalogues, tried in this order: SKF (60, 62, 63 deep groove ball, bores 3–100 mm; NU 2 and NU 3 ECP cylindrical roller), NTN (62 and 63 deep groove ball, bores 10–120 mm) and NSK (60, 62, 63 deep groove ball, bores 10–120 mm including 22, 28 and 32 mm; NU 2, NU 22, NU 3, NU 23 E-type cylindrical roller, bores 20–120 mm). At each position the tool tries the series in the order set under Assumptions: by default the standard motor series first (62, 63, then 60; for a roller position NU 2, NU 3, NU 22, NU 23), and within a series SKF, then NTN, then NSK. It can instead take the smallest outside diameter that passes, or the highest load rating. Each result also lists every other catalogue bearing that passes at the same position under the same loads. NTN and NSK publish no reference speed, so for their roller bearings the grease limiting speed is used both as the speed limit and in the minimum-load formula (conservative). Minimum-load factor k<sub>r</sub>: 0.025 for 60 and 62, 0.03 for 63, 0.15 for NU 2 and NU 3, 0.2 for NU 22 and NU 23.</p>
       <h3>6. Arrangement and preload</h3>
       <p>The preferred arrangement is a deep groove ball bearing at each end: one locating, one axially free with a wave spring, <span class="eq">F = k · d</span> with k = 0.005–0.01 kN/mm (up to 0.02). Preload is raised as needed to meet the minimum load. If that fails, the search tries an NU cylindrical roller bearing at one end with a locating ball bearing at the other. Intermediate bearings are non-locating. Candidates are tried in the order 62, 63, 60 series, then NU 2, NU 3 ECP, and the first that passes is chosen.</p>
       <h3>7. Placement search</h3>
@@ -271,12 +274,12 @@ details.tri summary{cursor:pointer;color:var(--acc);font-size:14px;min-height:32
       <p>Stepped shaft sections on this page (use the <a href="stepped.html" style="color:var(--acc)">stepped shaft designer</a> for those), core stiffening, gyroscopic and damping effects, thermal growth, housing misalignment and modified life (a<sub>SKF</sub>). The automatic geometry follows typical IEC motor proportions. Replace it with real dimensions under Assumptions when you have them.</p>
     </div>
   </div>
-  <details class="tri"><summary>SKF catalogue data used by the tool</summary><div class="scroll"><table id="cat"></table></div></details>
-  <p class="src">Page version 2026-12-17.5. Sources: SKF product tables for single row deep groove ball and cylindrical roller bearings (<a href="https://www.skf.com/group/products/rolling-bearings/ball-bearings/deep-groove-ball-bearings">skf.com</a>); SKF capped-bearing speed ratings; ISO 281 rating life; ISO 21940-11 balance grades; API 541 separation margin; SKF wave-spring preload guidance for electric motors; Shigley's shaft design (DE-Goodman, Marin factors); Palmgren rolling-bearing stiffness; EN 10088-3 (SS 420), ASTM B211M and ASM data (aluminium 7075-T6), IS 2062 (mild steel E250).</p>
+  <details class="tri"><summary>Bearing catalogue data used by the tool (SKF, NTN, NSK)</summary><label class="fl" style="max-width:420px;margin:10px 0">Series <select id="catf"></select></label><p style="font-size:14px;color:var(--mute)">* SKF capped speeds are the open limiting speed × 0.78 (2Z) or × 0.47 (2RSH). NTN and NSK speeds are their grease limiting speeds for open or shielded (ZZ) and contact-sealed (NTN LLU, NSK DDU) bearings; they publish no reference speed or fatigue load limit (–). NTN ratings are converted from lbf. n/a: that variant is not listed.</p><div class="scroll"><table id="cat"></table></div></details>
+  <p class="src">Page version 2026-12-17.6. Sources: SKF product tables for single row deep groove ball (60, 62, 63) and cylindrical roller (NU 2, NU 3 ECP) bearings (<a href="https://www.skf.com/group/products/rolling-bearings/ball-bearings/deep-groove-ball-bearings">skf.com</a>); NTN Electric Motor Handbook (NTN Americas, 2024), 6200 and 6300 series capacity tables; NSK Rolling Bearings catalogue E1103, Part C bearing tables (<a href="https://www.nsk.com">nsk.com</a>); SKF capped-bearing speed ratings and minimum-load factors; ISO 281 rating life; ISO 21940-11 balance grades; API 541 separation margin; SKF wave-spring preload guidance for electric motors; Shigley's shaft design (DE-Goodman, Marin factors); Palmgren rolling-bearing stiffness; EN 10088-3 (SS 420), ASTM B211M and ASM data (aluminium 7075-T6), IS 2062 (mild steel E250).</p>
 </div></section>
 
-<script src="engine.js?v=2026-12-17.5"></script>
-<script src="report.js?v=2026-12-17.5"></script>
+<script src="engine.js?v=2026-12-17.6"></script>
+<script src="report.js?v=2026-12-17.6"></script>
 <script>
 {
 const $ = id => document.getElementById(id);
@@ -300,6 +303,8 @@ const GROUPS = [
  ['Magnetic pull', [
   ['ump', 'Include unbalanced magnetic pull', 'chk'], ['Bpk', 'Peak air-gap flux density', 'T'], ['ecc', 'Initial eccentricity', '% gap'], ['kred', 'Reduction factor (parallel paths)', '']]],
  ['Bearings and life', [
+  ['bsel', 'Bearing choice', '', [['motor', 'Standard motor series first (62, 63, then 60)'], ['small', 'Smallest outside diameter that passes'], ['life', 'Highest load rating']]],
+  ['maker', 'Catalogues', '', [['any', 'SKF, then NTN, then NSK'], ['SKF', 'SKF only'], ['NTN', 'NTN only'], ['NSK', 'NSK only']]],
   ['life', 'Target L10h life', 'h'], ['rel', 'Reliability', '', [['90', '90 % (L10)'], ['95', '95 %'], ['99', '99 %']]],
   ['seal', 'Sealing', '', [['2Z', 'Shields (-2Z)'], ['open', 'Open'], ['2RSH', 'Contact seals (-2RSH)']]],
   ['clr', 'Internal clearance', '', [['C3', 'C3'], ['CN', 'Normal']]], ['nu', 'Grease base-oil viscosity at running temp.', 'mm²/s'],
@@ -372,10 +377,10 @@ function load() {
 
 /* ---------- worker ---------- */
 let worker = null, busy = false, last = null;
-try { worker = new Worker('engine.js?v=2026-12-17.5'); } catch (e) { worker = null; }
+try { worker = new Worker('engine.js?v=2026-12-17.6'); } catch (e) { worker = null; }
 function calc() {
   const inp = readInputs();
-  const bad = !(inp.d >= 0.01 && inp.d <= 110) ? 'Diameter must be 0.01–110 mm.' : !(inp.L >= 10 && inp.L <= 3000) ? 'Length must be 10–3000 mm.' : inp.mr != null && !(inp.mr >= 0) ? 'Core mass must be zero or more.' : !(inp.N >= 100 && inp.N <= 9000) ? 'Speed must be 100–9000 r/min.' : inp.Fc != null && !(inp.Fc >= 0 && inp.Fc <= 1e6) ? 'Load on coupling must be 0–1,000,000 N.' : '';
+  const bad = !(inp.d >= 0.01 && inp.d <= 130) ? 'Diameter must be 0.01–130 mm.' : !(inp.L >= 10 && inp.L <= 3000) ? 'Length must be 10–3000 mm.' : inp.mr != null && !(inp.mr >= 0) ? 'Core mass must be zero or more.' : !(inp.N >= 100 && inp.N <= 9000) ? 'Speed must be 100–9000 r/min.' : inp.Fc != null && !(inp.Fc >= 0 && inp.Fc <= 1e6) ? 'Load on coupling must be 0–1,000,000 N.' : '';
   if (bad) { $('prog').textContent = bad; return; }
   if (busy) return;
   busy = true; $('go').disabled = true; $('prog').textContent = 'Building model…'; save();
@@ -408,7 +413,7 @@ function render(inp, R) {
     ['oN', 'oP', 'oB'].forEach(id => { $(id).textContent = '–'; }); ['oNv', 'oPv', 'oBv'].forEach(id => { $(id).textContent = ''; });
     $('shaft').innerHTML = ''; $('shaft').setAttribute('height', 0);
     $('status').className = 'no';
-    $('status').innerHTML = `<b class="f-no">No catalogue bearing fits.</b> A Ø${fmt(R.boreIssue.d, R.boreIssue.d % 1 ? 2 : 0)} mm shaft is below ${R.boreIssue.min} mm, the smallest bore in the SKF tables used here (SKF 623). Make the bearing seats at least Ø${R.boreIssue.min} mm, or use the stepped shaft designer with Ø${R.boreIssue.min} mm or larger seats.`;
+    $('status').innerHTML = `<b class="f-no">No catalogue bearing fits.</b> A Ø${fmt(R.boreIssue.d, R.boreIssue.d % 1 ? 2 : 0)} mm shaft is below ${R.boreIssue.min} mm, the smallest bore in the catalogue tables used here (SKF 623). Make the bearing seats at least Ø${R.boreIssue.min} mm, or use the stepped shaft designer with Ø${R.boreIssue.min} mm or larger seats.`;
     $('why').textContent = '';
     return;
   }
@@ -439,7 +444,7 @@ function render(inp, R) {
   // why this many
   const perN = R.perN.slice().sort((a, b) => a.n - b.n);
   let why = perN.filter(p => !p.feasible).map(p => `${p.n} bearings: ${p.fails.map(f => FAIL[f] || f).join(', ')} (best n<sub>c1</sub> ${fmt(p.Nc1)} r/min against ${fmt(m.Nreq)} required).`).join(' ');
-  if (R.speedIssue) why += ` No 60, 62, 63, NU 2 or NU 3 bearing with a ${R.speedIssue.bore} mm bore is rated for ${fmt(m.N)} r/min with ${R.speedIssue.seal === 'open' ? 'open' : R.speedIssue.seal} bearings. Largest bores that are: ${R.speedIssue.lims.map(l => l.desig + ' (' + l.bore + ' mm)').join(', ') || 'none'}. Use a stepped journal, open bearings or high-speed or hybrid bearings.`;
+  if (R.speedIssue) why += ` No catalogue bearing with a ${R.speedIssue.bore} mm bore is rated for ${fmt(m.N)} r/min with ${R.speedIssue.seal === 'open' ? 'open' : R.speedIssue.seal} bearings. Largest bores that are: ${R.speedIssue.lims.slice(0, 6).map(l => l.series.split(' ')[0] + ' ' + l.desig + ' (' + l.bore + ' mm)').join(', ') || 'none'}. Use a stepped journal, open bearings or high-speed or hybrid bearings.`;
   if (R.alt) why += ` Alternative: a ${R.alt.d} mm shaft (bore ${R.alt.bore} mm) keeps two bearings, with ${R.alt.bearings.join(' and ')} at ${R.alt.pos.map(v => fmt(v)).join(' and ')} mm.`;
   $('why').innerHTML = why;
   drawShaft(m, r);
@@ -494,6 +499,7 @@ function renderBearings(m, r) {
   }).join('');
   $('btab').innerHTML = `<div class="scroll"><table class="stack"><thead><tr>${hd.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>`;
   $('tried').innerHTML = r.bearings.map((b, i) => `<details class="tri"><summary>Candidates checked at ${posName(i, n)} (${fmt(b.x)} mm)</summary><div class="scroll"><table class="stack"><thead><tr><th>Bearing</th><th>C kN</th><th>L10h h</th><th>Limiting speed</th><th>Result</th></tr></thead><tbody>${b.tried.map(c => `<tr><td>${esc(c.full)}</td><td class="n">${fmt(c.C / 1000, 1)}</td><td class="n">${fmt(c.L10h)}</td><td class="n">${fmt(c.nAllow)} r/min</td><td class="${c.fails.length ? 'f-no' : 'f-ok'}">${c.fails.length ? 'fails ' + c.fails.map(f => CK[f]).join(', ') : 'passes'}</td></tr>`).join('')}</tbody></table></div></details>`).join('');
+  $('alts').innerHTML = r.bearings.map((b, i) => b.alts && b.alts.length ? `<details class="tri"${i === 0 ? ' open' : ''}><summary>${b.alts.length} catalogue bearing${b.alts.length > 1 ? 's' : ''} pass at ${posName(i, n)} (${fmt(b.x)} mm), same loads</summary><div class="scroll"><table class="stack"><thead><tr><th>Bearing</th><th>Series</th><th>D × B mm</th><th>C kN</th><th>L10h h</th><th>Speed limit r/min</th><th>Mass kg</th></tr></thead><tbody>${b.alts.slice().sort((a, c) => a.D - c.D || a.B - c.B || c.L10h - a.L10h).map(a => `<tr><td><b>${esc(a.full)}</b>${b.chosen && a.full === b.chosen.full ? ' (chosen)' : ''}</td><td>${esc(E.SNAME[a.sname] || a.sname)}</td><td class="n">${a.D} × ${a.B}</td><td class="n">${fmt(a.C / 1000, 1)}</td><td class="n">${fmt(a.L10h)}</td><td class="n">${fmt(a.nAllow)}</td><td class="n">${fmt(a.mass, 3)}</td></tr>`).join('')}</tbody></table></div></details>` : '').join('');
 }
 
 function renderNTab(m, R) {
@@ -695,10 +701,15 @@ function heat(m, r, R) {
 }
 
 function catTable() {
-  const S = E.CAT;
-  $('cat').innerHTML = '<thead><tr><th>Designation</th><th>d</th><th>D</th><th>B</th><th>C kN</th><th>C0 kN</th><th>Pu kN</th><th>Ref. speed</th><th>Lim. speed</th><th>Mass kg</th></tr></thead><tbody>' +
-    ['62', '63', '60', 'NU2', 'NU3'].flatMap(k => S[k].rows).map(r => '<tr>' + r.slice(0, 10).map((v, i) => `<td class="${i ? 'n' : ''}">${i >= 7 && i <= 8 ? fmt(v) : v}</td>`).join('') + '</tr>').join('') + '</tbody>';
+  const S = Object.values(E.CAT), f = $('catf').value;
+  $('cat').innerHTML = '<thead><tr><th>Maker</th><th>Designation</th><th>d</th><th>D</th><th>B</th><th>C kN</th><th>C0 kN</th><th>Pu kN</th><th>Ref. speed</th><th>Lim. speed open</th><th>Lim. shielded</th><th>Lim. sealed</th><th>Mass kg</th></tr></thead><tbody>' +
+    S.filter(s => f === 'all' || s.series === f).flatMap(s => s.rows.map(r => [s, r])).sort((a, b) => a[1][1] - b[1][1] || a[1][2] - b[1][2] || a[1][3] - b[1][3]).map(([s, r]) => {
+      const z = E.nLimOf(s, r, '2Z'), rs = E.nLimOf(s, r, '2RSH'), ball = s.type === 'DGBB';
+      return `<tr><td>${s.maker}</td><td>${esc(r[0])}</td>` + [r[1], r[2], r[3], fmt(r[4], 2), fmt(r[5], 2), r[6] == null ? '–' : fmt(r[6], 3), fmt(r[7]), fmt(r[8]), ball ? (z == null ? 'n/a' : fmt(z) + (s.maker === 'SKF' ? '*' : '')) : '–', ball ? (rs == null ? 'n/a' : fmt(rs) + (s.maker === 'SKF' ? '*' : '')) : '–', r[9] == null ? '–' : r[9]].map(v => `<td class="n">${v}</td>`).join('') + '</tr>';
+    }).join('') + '</tbody>';
 }
+$('catf').innerHTML = '<option value="all">All series</option>' + [...E.BALL_ORDER, ...E.CRB_ORDER].map(k => `<option value="${k}">${esc(E.SNAME[k])}</option>`).join('');
+$('catf').addEventListener('change', catTable);
 
 /* ---------- events ---------- */
 $('frm').addEventListener('submit', e => { e.preventDefault(); calc(); });
