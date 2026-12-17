@@ -229,7 +229,7 @@ function eigs(U, M, n, nm) {
 
 /* --------------- finite element rotor model --------------- */
 function buildMesh(M, pos, hmax) {
-  const pts = [0, M.L, M.xload, M.E, M.xs1, M.xs2, ...pos].filter(v => v >= 0 && v <= M.L).sort((a, b) => a - b);
+  const pts = [0, M.L, M.xload, M.E, M.xs1, M.xs2, ...pos, ...(M.segs ? M.segs.map(g => g.x1) : [])].filter(v => v >= 0 && v <= M.L).sort((a, b) => a - b);
   const key = [];
   for (const p of pts) if (!key.length || p - key[key.length - 1] > 1e-6) key.push(p);
   const x = [key[0]];
@@ -245,15 +245,17 @@ function feModel(M, pos, kb, opt) {
   opt = opt || {};
   const { x, near } = buildMesh(M, pos, opt.h || M.L / 40);
   const nn = x.length, n = 2 * nn, ne = nn - 1;
-  const d = M.d, A = PI * d * d / 4, I = PI * d ** 4 / 64, EI = M.Ehs * I, kap = 0.886;
+  const d = M.d, kap = 0.886, dAt = M.dAt || (() => d);
+  let EI = M.Ehs * PI * d ** 4 / 64;
   const vert = M.inp.vertical;
   const Ka = new Float64Array(n * W), Ma = new Float64Array(n * W);
   const fG = new Float64Array(n), fX = new Float64Array(n), fU = new Float64Array(n), fB = new Float64Array(n);
   const els = [];
   const mStack = M.Ls > 0 ? M.mr / M.Ls : 0, kfStack = M.Ls > 0 ? -M.km / M.Ls : 0;
-  const JStack = mStack * (M.Dr * M.Dr + d * d) / 16;
   for (let e = 0; e < ne; e++) {
     const l = x[e + 1] - x[e], xm = (x[e] + x[e + 1]) / 2, inS = xm > M.xs1 && xm < M.xs2;
+    const de = dAt(xm), A = PI * de * de / 4, I = PI * de ** 4 / 64; EI = M.Ehs * I;
+    const JStack = mStack * (M.Dr * M.Dr + de * de) / 16;
     const mpl = M.rho * A + (inS ? mStack : 0), J = M.rho * I + (inS ? JStack : 0), kf = inS ? kfStack : 0;
     const phi = 12 * EI / (kap * M.Gs * A * l * l), c = EI / ((1 + phi) * l ** 3), l2 = l * l;
     const ke = [12*c, 6*l*c, -12*c, 6*l*c, 6*l*c, (4+phi)*l2*c, -6*l*c, (2-phi)*l2*c, -12*c, -6*l*c, 12*c, -6*l*c, 6*l*c, (2-phi)*l2*c, -6*l*c, (4+phi)*l2*c];
@@ -270,7 +272,7 @@ function feModel(M, pos, kb, opt) {
   // attached mass (coupling / pulley) at load point
   const iL = near(M.xload);
   Ma[2 * iL * W] += M.mAtt;
-  Ma[(2 * iL + 1) * W] += M.mAtt * (3 * (1.1 * d) ** 2 + M.E ** 2) / 12;
+  Ma[(2 * iL + 1) * W] += M.mAtt * (3 * (1.1 * dAt(M.xload)) ** 2 + M.E ** 2) / 12;
   if (!vert) fG[2 * iL] += M.mAtt * g0;
   fX[2 * iL] += M.Fext; fB[2 * iL] += M.FubA;
   // bearings (radial springs)
@@ -314,7 +316,7 @@ function bearingK(row, type, Fr, Fa) {
 }
 
 /* --------------- bearing rating checks --------------- */
-function checkBearing(M, series, row, Fr, Fa, theta) {
+function checkBearing(M, series, row, Fr, Fa, theta, maxB) {
   const S = CAT[series], ball = S.type === 'DGBB', inp = M.inp, N = M.N;
   const C = row[4] * 1000, C0 = row[5] * 1000, nRef = row[7], dm = (row[1] + row[2]) / 2;
   const nLim = ball ? row[8] * SEAL[inp.seal].f : row[8];
@@ -335,6 +337,7 @@ function checkBearing(M, series, row, Fr, Fa, theta) {
   const thAllow = (ball ? inp.slopeBall : inp.slopeRoller) / 60 * PI / 180;
   const A = N * dm;
   const ok = { life: L10h >= inp.life, speed: N <= nAllow, s0: s0 >= inp.s0min, minLoad: Feff >= Frm, slope: theta <= thAllow };
+  if (maxB != null && isFinite(maxB)) ok.fit = row[3] <= maxB + 1e-9;
   const fails = Object.keys(ok).filter(k => !ok[k]);
   const hard = fails.filter(k => !(M.ignoreSpeed && k === 'speed'));
   const sfx = ball ? (SEAL[inp.seal].sfx + (inp.clr === 'C3' ? '/C3' : '')) : (inp.clr === 'C3' ? '/C3' : '');
@@ -343,21 +346,23 @@ function checkBearing(M, series, row, Fr, Fa, theta) {
 }
 
 const PREF = { loc: ['62', '63', '60'], spring: ['62', '63', '60'], float: ['62', '63', '60', 'NU2', 'NU3'], crb: ['NU2', 'NU3'] };
-function pickAt(M, role, Fr, Fa, theta, bore) {
+function pickAt(M, role, Fr, Fa, theta, bore, maxB) {
   const tried = [];
   for (const s of PREF[role]) {
     const row = rowAt(s, bore); if (!row) continue;
-    const c = checkBearing(M, s, row, Fr, Fa, theta); tried.push(c);
+    const c = checkBearing(M, s, row, Fr, Fa, theta, maxB); tried.push(c);
     if (c.pass) return { chosen: c, tried };
   }
   return { chosen: null, tried };
 }
 
 // choose bearing arrangement for given radial loads & slopes
-function selectArrangement(M, R, th) {
-  const n = R.length, bore = M.bore, inp = M.inp;
+function selectArrangement(M, R, th, bores, maxBs) {
+  const n = R.length, inp = M.inp;
+  bores = bores || R.map(() => M.bore); maxBs = maxBs || R.map(() => Infinity);
+  const bore = bores[0];
   const FaExt = inp.Fax + (inp.vertical ? M.Wtot : 0);
-  const kMin = inp.kpre * bore * 1000, kMax = inp.kpreMax * bore * 1000;
+  const bOut = Math.min(bores[0], bores[n - 1]), kMin = inp.kpre * bOut * 1000, kMax = inp.kpreMax * Math.max(bores[0], bores[n - 1]) * 1000;
   const configs = [];
   const roleSets = [
     { name: 'A', roles: R.map((_, i) => i === 0 ? 'loc' : i === n - 1 ? 'spring' : 'float'), spring: true,
@@ -374,7 +379,7 @@ function selectArrangement(M, R, th) {
     for (let it = 0; it < 4; it++) {
       picks = rs.roles.map((role, i) => {
         const Fa = role === 'loc' ? FaExt + Fpre : role === 'spring' ? Fpre : 0;
-        return pickAt(M, role, R[i], Fa, th[i], bore);
+        return pickAt(M, role, R[i], Fa, th[i], bores[i], maxBs[i]);
       });
       if (!rs.spring) break;
       let need = 0;
@@ -387,12 +392,12 @@ function selectArrangement(M, R, th) {
       if (nF <= Fpre + 1e-6) break;
       Fpre = nF;
     }
-    if (inp.same) {   // force one identical bearing size at every position
+    if (inp.same && bores.every(b => b === bores[0])) {   // force one identical bearing size at every position
       const cands = PREF.float.filter(s => rs.roles.every(r => PREF[r].includes(s)));
       let best = null;
       for (const s of cands) {
         const row = rowAt(s, bore); if (!row) continue;
-        const cs = rs.roles.map((role, i) => checkBearing(M, s, row, R[i], role === 'loc' ? FaExt + Fpre : role === 'spring' ? Fpre : 0, th[i]));
+        const cs = rs.roles.map((role, i) => checkBearing(M, s, row, R[i], role === 'loc' ? FaExt + Fpre : role === 'spring' ? Fpre : 0, th[i], maxBs[i]));
         if (cs.every(c => c.pass)) { best = cs; break; }
       }
       picks = picks.map((p, i) => ({ chosen: best ? best[i] : null, tried: p.tried }));
@@ -409,7 +414,9 @@ function selectArrangement(M, R, th) {
 function evaluate(M, posIn, opt) {
   opt = opt || {};
   const pos = posIn.slice().sort((a, b) => a - b), n = pos.length, inp = M.inp;
-  let kb = pos.map(() => 1 / (1 / bearingK(rowAt('62', M.bore), 'DGBB', M.Wtot / n, 0) + 1 / M.kh));
+  const bores = pos.map(p => M.boreAt ? M.boreAt(p) : M.bore), maxBs = pos.map(p => M.maxBAt ? M.maxBAt(p) : Infinity);
+  const r62 = b => rowAt('62', b) || rowAt('62', clamp(b, 10, 100));
+  let kb = pos.map((p, k) => 1 / (1 / bearingK(r62(bores[k]), 'DGBB', M.Wtot / n, 0) + 1 / M.kh));
   let F, R, th, sel, prevSig = '';
   for (let it = 0; it < 5; it++) {
     F = feModel(M, pos, kb, opt);
@@ -419,11 +426,11 @@ function evaluate(M, posIn, opt) {
     F.Nc1 = r1; F.DAF = DAF;
     R = F.bn.map((i, k) => kb[k] * (Math.abs(F.uG[2*i]) + Math.abs(F.uX[2*i]) + Math.abs(F.uU[2*i]) + DAF * Math.abs(F.uB[2*i])));
     th = F.bn.map(i => Math.abs(F.uG[2*i+1]) + Math.abs(F.uX[2*i+1]) + Math.abs(F.uU[2*i+1]) + DAF * Math.abs(F.uB[2*i+1]));
-    sel = selectArrangement(M, R, th);
+    sel = selectArrangement(M, R, th, bores, maxBs);
     const sig = sel.name + sel.picks.map(p => p.chosen ? p.chosen.desig : '-').join(',') + R.map(r => Math.round(r / 5)).join(',');
     const kbNew = sel.picks.map((p, k) => {
       const c = p.chosen || p.tried[0];
-      const row = c ? c.row : rowAt('62', M.bore), type = c ? c.type : 'DGBB';
+      const row = c ? c.row : r62(bores[k]), type = c ? c.type : 'DGBB';
       const Fa = c ? c.Fa : 0;
       return 1 / (1 / bearingK(row, type, R[k], Fa) + 1 / M.kh);
     });
@@ -439,26 +446,33 @@ function evaluate(M, posIn, opt) {
   const rr = M.N / Nc1, DAF = rr < 0.98 ? 1 / (1 - rr * rr) : 25;
   R = F.bn.map((i, k) => kb[k] * (Math.abs(F.uG[2*i]) + Math.abs(F.uX[2*i]) + Math.abs(F.uU[2*i]) + DAF * Math.abs(F.uB[2*i])));
   th = F.bn.map(i => Math.abs(F.uG[2*i+1]) + Math.abs(F.uX[2*i+1]) + Math.abs(F.uU[2*i+1]) + DAF * Math.abs(F.uB[2*i+1]));
-  sel = selectArrangement(M, R, th);
+  sel = selectArrangement(M, R, th, bores, maxBs);
   // deflection at the rotor core (air gap) and anywhere
   const ytot = i => Math.abs(F.uG[2*i]) + Math.abs(F.uX[2*i]) + Math.abs(F.uU[2*i]) + DAF * Math.abs(F.uB[2*i]);
   let yCore = 0, yMax = 0;
   for (let i = 0; i < F.nn; i++) { const y = ytot(i); if (y > yMax) yMax = y; if (F.x[i] >= M.xs1 - 1e-9 && F.x[i] <= M.xs2 + 1e-9 && y > yCore) yCore = y; }
   // shaft fatigue (DE-Goodman) — fully reversed bending from all lateral loads, steady torque on DE side
   const MG = nodeMoments(F, F.uG, 'qG'), MX = nodeMoments(F, F.uX, null), MU = nodeMoments(F, F.uU, 'qU'), MB = nodeMoments(F, F.uB, 'qB');
-  const Sut = M.mat.Sut, Sy = M.mat.Sy, dmm = inp.d;
-  const ka = 4.51 * Math.pow(Sut / 1e6, -0.265), kbz = dmm <= 51 ? 1.24 * Math.pow(dmm, -0.107) : 1.51 * Math.pow(dmm, -0.157);
-  const Se = ka * kbz * 0.5 * Math.min(Sut, 1400e6);
-  const z = PI * M.d ** 3 / 16;
+  const Sut = M.mat.Sut, Sy = M.mat.Sy;
+  const ka = 4.51 * Math.pow(Sut / 1e6, -0.265);
+  const SeAt = dmm => ka * (dmm <= 51 ? 1.24 * Math.pow(dmm, -0.107) : 1.51 * Math.pow(dmm, -0.157)) * 0.5 * Math.min(Sut, 1400e6);
   let SFmin = 1e9, SFx = 0, SYmin = 1e9, Mmax = 0;
-  const Mtot = new Float64Array(F.nn);
+  const Mtot = new Float64Array(F.nn), node = [];
   for (let i = 0; i < F.nn; i++) {
     const x = F.x[i], Mi = MG[i] + MX[i] + MU[i] + DAF * MB[i]; Mtot[i] = Mi; if (Mi > Mmax) Mmax = Mi;
     const T = x <= M.xs1 ? M.T : x >= M.xs2 ? 0 : M.T * (M.xs2 - x) / (M.xs2 - M.xs1);
-    const inv = (2 * inp.Kf * Mi / Se + Math.sqrt(3) * inp.Kfs * T / Sut) / z;
+    const nc = M.notchAt ? M.notchAt(x) : { d: M.d, Kf: inp.Kf, Kfs: inp.Kfs, Kt: null };
+    const dl = nc.d, z = PI * dl ** 3 / 16, Se = SeAt(dl * 1000);
+    const inv = (2 * nc.Kf * Mi / Se + Math.sqrt(3) * nc.Kfs * T / Sut) / z;
     const SF = inv > 0 ? 1 / inv : 1e9;
-    const sv = Math.sqrt((2 * inp.Kf * Mi / z) ** 2 + 3 * (inp.Kfs * T / z) ** 2), SY = sv > 0 ? Sy / sv : 1e9;
+    const sv = Math.sqrt((2 * nc.Kf * Mi / z) ** 2 + 3 * (nc.Kfs * T / z) ** 2), SY = sv > 0 ? Sy / sv : 1e9;
     if (SF < SFmin) { SFmin = SF; SFx = x; } if (SY < SYmin) SYmin = SY;
+    if (opt.detail) {   // diameter needed here for the target safety factor (fatigue and yield)
+      let dr = dl;
+      for (let k = 0; k < 4; k++) dr = Math.cbrt(16 * inp.SFt / PI * (2 * nc.Kf * Mi / SeAt(dr * 1000) + Math.sqrt(3) * nc.Kfs * T / Sut));
+      const dy = Math.cbrt(inp.SFt / Sy * Math.sqrt((32 * nc.Kf * Mi / PI) ** 2 + 3 * (16 * nc.Kfs * T / PI) ** 2));
+      node.push({ x, M: Mi, T, d: dl, Kt: nc.Kt, Ktt: nc.Ktt, Kf: nc.Kf, Kfs: nc.Kfs, SF: Math.min(SF, SY), dReq: Math.max(dr, dy), why: nc.why });
+    }
   }
   // constraints
   const fails = [];
@@ -474,10 +488,12 @@ function evaluate(M, posIn, opt) {
   if (!sel.ok) fails.push('bearing');
   // geometry
   let gPen = 0;
-  for (let i = 1; i < n; i++) { const s = pos[i] - pos[i - 1]; if (s < M.sMin) gPen += (M.sMin - s) / M.sMin; }
-  const deSide = pos.filter(p => p <= M.kLo + 1e-9).length, ndeSide = pos.filter(p => p >= M.kHi - 1e-9).length;
-  if (!opt.allowCore && pos.some(p => p > M.kLo + 1e-9 && p < M.kHi - 1e-9)) gPen += 1;
-  if (!deSide || !ndeSide) gPen += 1;
+  if (!M.stepped) {
+    for (let i = 1; i < n; i++) { const s = pos[i] - pos[i - 1]; if (s < M.sMin) gPen += (M.sMin - s) / M.sMin; }
+    const deSide = pos.filter(p => p <= M.kLo + 1e-9).length, ndeSide = pos.filter(p => p >= M.kHi - 1e-9).length;
+    if (!opt.allowCore && pos.some(p => p > M.kLo + 1e-9 && p < M.kHi - 1e-9)) gPen += 1;
+    if (!deSide || !ndeSide) gPen += 1;
+  }
   if (gPen > 0) fails.push('geometry');
   const lifes = sel.picks.map(p => p.chosen ? p.chosen.L10h : (p.tried[0] ? p.tried[0].L10h : 1));
   const eW = 1.1, Lsys = Math.pow(lifes.reduce((s, L) => s + Math.pow(Math.max(L, 1), -eW), 0), -1 / eW);
@@ -488,14 +504,14 @@ function evaluate(M, posIn, opt) {
   const sDefl = clamp(1 - yCore / M.yAllow, -2, 1);
   const sSlope = clamp(-cSlope, -2, 1);
   const sFat = clamp(Math.min(SFmin, SYmin) / inp.SFt - 1, -2, 1);
-  const sizeP = sel.picks.reduce((s, p) => s + (p.chosen ? (p.chosen.D / (M.Dref * 1000) - 1) : 0.5), 0) / n;
+  const sizeP = sel.picks.reduce((s, p, k) => s + (p.chosen ? (p.chosen.D / r62(bores[k])[2] - 1) : 0.5), 0) / n;
   const J = 0.35 * sCrit + 0.30 * sLife + 0.15 * sDefl + 0.10 * sSlope + 0.10 * sFat - 0.10 * sizeP;
   const pen = 4 * Math.max(0, cCrit) + 2 * Math.max(0, cSlope) + 2 * Math.max(0, cDefl) + 2 * Math.max(0, cFat)
     + (sel.ok ? 0 : 1 + 0.5 * sel.nFail + 0.5 * Math.max(0, -sLife)) + 3 * gPen;
   const obj = feasible ? -J : 10 + pen;
   const out = { pos, n, feasible, obj, J, fails, Nc1, DAF, R, th, kb, sel, yCore, yMax, SFmin, SFx, SYmin, Mmax, Lsys, lifes,
     cCrit, cSlope, cDefl, cFat, parts: { sCrit, sLife, sDefl, sSlope, sFat, sizeP } };
-  if (opt.detail) out.F = F, out.Mtot = Mtot, out.MG = MG;
+  if (opt.detail) out.F = F, out.Mtot = Mtot, out.MG = MG, out.node = node, out.bores = bores;
   return out;
 }
 
@@ -739,7 +755,176 @@ function gridOut(g) {
 }
 function strip(c) { const o = Object.assign({}, c); delete o.row; return o; }
 
-const API = { speedLimits, CAT, BORES, SEAL, EY, MATS, defaults, makeModel, evaluate, feModel, run, stdBore, rowAt, bearingK, checkBearing, optimiseN };
+/* =============== stepped shafts =============== */
+// Peterson shoulder-fillet curve fits Kt = A (r/d)^b, by D/d (bending and torsion)
+const KTB = [[1.00,1,0],[1.01,0.91938,-0.17032],[1.02,0.96048,-0.17711],[1.03,0.98061,-0.18381],[1.05,0.98137,-0.19653],[1.07,0.97527,-0.20958],
+  [1.10,0.95120,-0.23757],[1.20,0.97098,-0.21796],[1.50,0.93836,-0.25759],[2.00,0.90879,-0.28598],[3.00,0.89334,-0.30860],[6.00,0.87868,-0.33243]];
+const KTT = [[1.00,1,0],[1.09,0.90337,-0.12692],[1.20,0.83425,-0.21649],[1.33,0.84897,-0.23161],[2.00,0.86331,-0.23865]];
+function ktFit(tab, Dd, rd) {
+  rd = clamp(rd, 0.002, 0.3); Dd = clamp(Dd, 1, tab[tab.length - 1][0]);
+  let i = 1; while (i < tab.length - 1 && Dd > tab[i][0]) i++;
+  const a = tab[i - 1], b = tab[i], t = (Dd - a[0]) / (b[0] - a[0]);
+  const k0 = a[1] * Math.pow(rd, a[2]), k1 = b[1] * Math.pow(rd, b[2]);
+  return Math.max(1, k0 + t * (k1 - k0));
+}
+// Neuber notch sensitivity (Kuhn–Hardrath constants for steel)
+function qNotch(rmm, Sut, tors) {
+  const S = Math.min(Sut / 6.894757e6, 240);
+  const sa = tors ? 0.190 - 2.51e-3 * S + 1.35e-5 * S * S - 2.67e-8 * S ** 3 : 0.246 - 3.08e-3 * S + 1.51e-5 * S * S - 2.67e-8 * S ** 3;
+  return 1 / (1 + Math.max(sa, 0.005) / Math.sqrt(Math.max(rmm, 0.05) / 25.4));
+}
+const ROLES = { coupling: 'Drive end (coupling)', plain: 'Plain / shoulder', seat: 'Bearing seat', core: 'Rotor core seat' };
+
+function makeSteppedModel(inpRaw) {
+  const mm = 1e-3;
+  let x = 0;
+  const S = (inpRaw.segs || []).filter(g => +g.L > 0 && +g.d > 0).map((g, i) => {
+    const o = { row: i + 1, role: ROLES[g.role] ? g.role : 'plain', d: +g.d, L: +g.L, r: g.r === '' || g.r == null ? 1 : +g.r, key: !!g.key, x0: x, x1: x + +g.L };
+    x += +g.L; return o;
+  });
+  if (!S.length) throw new Error('Enter at least one shaft step.');
+  const Lmm = x;
+  S.forEach(g => { g.bore = g.role === 'seat' ? stdBore(g.d) : null; g.dm = g.role === 'seat' ? g.bore : g.d; });
+  const cores = S.filter(g => g.role === 'core');
+  let E = 0; for (const g of S) { if (g.role === 'coupling') E = g.x1; else break; }
+  const dCore = cores.length ? Math.max(...cores.map(g => g.d)) : Math.max(...S.map(g => g.d));
+  const c0 = cores.length ? Math.min(...cores.map(g => g.x0)) : 0, c1 = cores.length ? Math.max(...cores.map(g => g.x1)) : 0;
+  const seats = S.filter(g => g.role === 'seat');
+  const raw = clean(inpRaw);
+  const pseudo = Object.assign({}, raw, { d: dCore, L: Lmm, E: E, Ls: c1 - c0, xr: (c0 + c1) / 2, cEW: 0, cNDE: 0 });
+  delete pseudo.segs;
+  if (!cores.length) pseudo.mr = 0;
+  if (raw.kh == null) pseudo.kh = Math.round(200 * (seats.length ? seats.reduce((a, g) => a + g.bore, 0) / seats.length : dCore) / 40);
+  const M = makeModel(pseudo);
+  M.stepped = true;
+  M.segs = S.map(g => Object.assign({}, g, { x0: g.x0 * mm, x1: g.x1 * mm }));
+  if (!cores.length) { M.xs1 = M.xs2 = 0; M.Ls = 0; M.km = 0; M.Fump0 = 0; M.Fub = 0; }
+  else { M.xs1 = c0 * mm; M.xs2 = c1 * mm; M.Ls = (c1 - c0) * mm; }
+  M.xload = E > 0 ? E * mm / 2 : 0;
+  const segAt = xx => { for (const g of M.segs) if (xx >= g.x0 - 1e-12 && xx < g.x1 - 1e-12) return g; return M.segs[M.segs.length - 1]; };
+  M.dAt = xx => segAt(xx).dm * mm;
+  M.seats = M.segs.filter(g => g.role === 'seat');
+  M.boreAt = xx => { const g = segAt(xx); return g.role === 'seat' ? g.bore : stdBore(g.dm); };
+  M.maxBAt = xx => { const g = segAt(xx); return g.role === 'seat' ? g.L : Infinity; };
+  M.bore = seats.length ? seats[0].bore : stdBore(dCore);
+  M.Wtot = (M.segs.reduce((a, g) => a + M.rho * PI / 4 * (g.dm * mm) ** 2 * g.L * mm, 0) + M.mr + M.mAtt) * g0;
+  const Sut = M.mat.Sut, inp = M.inp;
+  // stress raisers: shoulder fillets at every step, end-milled keyseats on keyed steps
+  M.notchAt = xx => {
+    const eps = 1e-7, a = segAt(Math.max(0, xx - eps)), b = segAt(Math.min(M.L - 1e-9, xx + eps));
+    let d = Math.min(a.dm, b.dm), Kt = 1, Ktt = 1, r = 1, why = '';
+    if (a !== b && Math.abs(a.dm - b.dm) > 1e-9) {
+      const sm = a.dm < b.dm ? a : b, D = Math.max(a.dm, b.dm);
+      r = sm.r; Kt = 1.15 * ktFit(KTB, D / d, r / d); Ktt = ktFit(KTT, D / d, r / d);
+      why = `shoulder Ø${fmtN(D)}/Ø${fmtN(d)}, r ${fmtN(r)}`;
+    }
+    for (const g of [a, b]) if (g.key && 2.14 > Kt) { Kt = 2.14; Ktt = Math.max(Ktt, 3.0); r = 0.02 * g.dm; d = Math.min(d, g.dm); why = 'keyseat'; }
+    const Kf = 1 + qNotch(r, Sut, false) * (Kt - 1), Kfs = 1 + qNotch(r, Sut, true) * (Ktt - 1);
+    return { d: d * mm, Kt, Ktt, Kf, Kfs, why };
+  };
+  M.notes = [];
+  return M;
+}
+function fmtN(v) { return Math.round(v * 10) / 10; }
+
+function combos(arr, k) {
+  const out = [];
+  const rec = (st, acc) => { if (acc.length === k) { out.push(acc.slice()); return; } for (let i = st; i < arr.length; i++) { acc.push(arr[i]); rec(i + 1, acc); acc.pop(); } };
+  rec(0, []); return out;
+}
+function seatWindow(M, g) {
+  const r = rowAt('62', g.bore) || rowAt('60', g.bore), B = (r ? r[3] : 10) * 1e-3;
+  const a = g.x0 + B / 2, b = g.x1 - B / 2;
+  return a <= b ? [a, b] : [(g.x0 + g.x1) / 2, (g.x0 + g.x1) / 2];
+}
+
+function runStepped(inp, cb) {
+  const t0 = Date.now();
+  const M = makeSteppedModel(inp);
+  const out = { stepped: true, model: summariseModel(M), perN: [], warnings: [], segs: M.segs.map(g => ({ row: g.row, role: g.role, d: g.d, L: g.L, r: g.r, key: g.key, x0: g.x0 * 1000, x1: g.x1 * 1000, bore: g.bore })) };
+  // input checks that do not need analysis
+  M.segs.forEach((g, i) => {
+    if (g.role !== 'seat') return;
+    if (g.d < 10 || g.d > 104.999) out.warnings.push({ row: g.row, t: `Seat Ø${g.d} is outside the 10–100 mm bore range of the catalogue.` });
+    else if (Math.abs(g.d - g.bore) > 1e-6) out.warnings.push({ row: g.row, t: `Seat Ø${g.d} is not a standard bearing bore. It is analysed as Ø${g.bore} (machine the seat to Ø${g.bore} k5/m5) or change it to the next size up.` });
+    const left = M.segs.slice(0, i).map(s => s.dm), right = M.segs.slice(i + 1).map(s => s.dm);
+    const okL = !left.length || Math.max(...left) <= g.bore + 1e-9, okR = !right.length || Math.max(...right) <= g.bore + 1e-9;
+    if (!okL && !okR) out.warnings.push({ row: g.row, t: `A bearing on seat ${g.row} cannot be slid on from either end: larger steps block both sides. Make the steps on one side no larger than Ø${g.bore}, or plan a split design.` });
+    const nb = [M.segs[i - 1], M.segs[i + 1]].filter(Boolean);
+    if (!nb.some(s => s.dm > g.bore + 1e-9)) out.warnings.push({ row: g.row, t: `Seat ${g.row} has no shoulder on either side to locate the bearing. Add a shoulder, or use a circlip or locknut.` });
+  });
+  const seats = M.seats;
+  if (seats.length < 2) { out.seatIssue = 'Mark at least two steps as bearing seats.'; out.ms = Date.now() - t0; return out; }
+  if (M.Ls > 0 && (!seats.some(g => g.x1 <= M.xs1 + 1e-9) || !seats.some(g => g.x0 >= M.xs2 - 1e-9))) {
+    out.seatIssue = 'The rotor core needs at least one bearing seat on each side of it.'; out.ms = Date.now() - t0; return out;
+  }
+  const lims = speedLimits(M);
+  const badSpeed = seats.filter(g => !['62', '63', '60', 'NU2', 'NU3'].some(sr => { const r = rowAt(sr, g.bore); return r && M.N <= (CAT[sr].type === 'DGBB' ? r[8] * SEAL[M.inp.seal].f : Math.min(r[7], r[8])); }));
+  if (badSpeed.length) { M.ignoreSpeed = true; out.speedIssue = { seats: badSpeed.map(g => g.row), bores: badSpeed.map(g => g.bore), N: M.N, seal: M.inp.seal, lims }; }
+  const nMax = Math.max(2, Math.min(seats.length, M.inp.nMax || 5));
+  let rec = null, bestAll = null;
+  const trace = []; let evals = 0;
+  for (let k = 2; k <= nMax; k++) {
+    let bestK = null;
+    for (const sub of combos(seats, k)) {
+      if (M.Ls > 0 && (!sub.some(g => g.x1 <= M.xs1 + 1e-9) || !sub.some(g => g.x0 >= M.xs2 - 1e-9))) continue;
+      const win = sub.map(g => seatWindow(M, g));
+      const posOf = u => win.map((w, i) => w[0] + (w[1] - w[0]) * u[i]);
+      let best = null;
+      const f = u => { evals++; const ev = evaluate(M, posOf(u), {}); if (!best || ev.obj < best.obj) { best = ev; best.seatsUsed = sub.map(g => g.row); } if (!bestAll || ev.obj < bestAll.obj) { bestAll = ev; trace.push({ i: evals, obj: ev.obj, Nc1: ev.Nc1, n: k }); } return ev.obj; };
+      const dim = k, free = win.map(w => w[1] - w[0] > 1e-6);
+      // coarse grid over the movable seats, then back-and-forth pattern search inside each seat
+      const g1 = free[0] ? [0, 0.25, 0.5, 0.75, 1] : [0.5];
+      let u = Array(dim).fill(0.5), fu = 1e9;
+      if (dim === 2) { const g2 = free[1] ? [0, 0.25, 0.5, 0.75, 1] : [0.5]; for (const a of g1) for (const b of g2) { const o = f([a, b]); if (o < fu) { fu = o; u = [a, b]; } } }
+      else fu = f(u);
+      let step = 0.25;
+      while (step > 0.01 && evals < 4000) {
+        let moved = false;
+        for (let i = 0; i < dim; i++) { if (!free[i]) continue; for (const sg of [1, -1]) { const v = u.slice(); v[i] = clamp(v[i] + sg * step, 0, 1); if (v[i] === u[i]) continue; const fv = f(v); if (fv < fu - 1e-9) { u = v; fu = fv; moved = true; } } }
+        if (!moved) step /= 2;
+      }
+      if (best && (!bestK || best.obj < bestK.obj)) bestK = best;
+      if (cb) cb({ stage: 'search', n: k, evals });
+    }
+    if (!bestK) continue;
+    out.perN.push({ n: k, feasible: bestK.feasible, obj: bestK.obj, fails: bestK.fails, Nc1: bestK.Nc1, Lsys: bestK.Lsys, yCore: bestK.yCore * 1e6,
+      pos: bestK.pos.map(p => p * 1000), seats: bestK.seatsUsed, evals, bearings: bestK.sel.picks.map(p => p.chosen ? p.chosen.desig : null) });
+    if (bestK.feasible) { rec = bestK; break; }
+  }
+  if (!rec) rec = bestAll;
+  out.traces = [{ n: 0, trace }];
+  if (rec) {
+    const fin = evaluate(M, rec.pos, { detail: true, h: M.L / 160, modes: 3 });
+    out.result = detail(M, fin, { trace, grid: null, allowCore: false });
+    out.result.seatsUsed = rec.seatsUsed;
+    if (M.ignoreSpeed) { out.result.feasible = false; if (!out.result.fails.includes('speed')) out.result.fails.push('speed'); }
+    // per-step strength summary
+    out.result.steps = M.segs.map(g => {
+      const ns = fin.node.filter(n => n.x >= g.x0 - 1e-9 && n.x <= g.x1 + 1e-9 && Math.abs(n.d * 1000 - g.dm) < 1e-6);
+      const w = ns.reduce((a, n) => (!a || n.SF < a.SF ? n : a), null);
+      const dReq = ns.length ? Math.max(...ns.map(n => n.dReq * 1000)) : 0;
+      return { row: g.row, role: g.role, d: g.d, dm: g.dm, L: g.L, SF: w ? w.SF : null, x: w ? w.x * 1000 : null, M: w ? w.M : 0, T: w ? w.T : 0,
+        Kt: w ? w.Kt : 1, Kf: w ? w.Kf : 1, why: w ? w.why : '', dReq };
+    });
+    // stiffness suggestion: scale every non-seat step until the critical speed passes with this layout
+    if (out.result.fails.some(f => f === 'crit' || f === 'defl')) {
+      let ok = null;
+      for (const fct of [1.05, 1.1, 1.15, 1.2, 1.3, 1.4, 1.5, 1.6]) {
+        const segs2 = inp.segs.map(g => g.role === 'seat' ? g : Object.assign({}, g, { d: Math.ceil(+g.d * fct) }));
+        const M2 = makeSteppedModel(Object.assign({}, inp, { segs: segs2, mr: M.mr, Dr: M.Dr * 1000, gap: M.gapmm, T: M.T, mAtt: M.mAtt }));
+        const e2 = evaluate(M2, rec.pos, {});
+        if (cb) cb({ stage: 'alt', d: Math.round((fct - 1) * 100) + '%' });
+        if (!e2.fails.includes('crit') && !e2.fails.includes('defl')) { ok = { f: fct, segs: segs2.map(g => +g.d), Nc1: e2.Nc1 }; break; }
+      }
+      out.scaleSuggest = ok;
+    }
+  }
+  out.ms = Date.now() - t0;
+  return out;
+}
+
+const API = { runStepped, makeSteppedModel, ktFit, qNotch, KTB, ROLES, speedLimits, CAT, BORES, SEAL, EY, MATS, defaults, makeModel, evaluate, feModel, run, stdBore, rowAt, bearingK, checkBearing, optimiseN };
 if (typeof module !== 'undefined' && module.exports) module.exports = API;
 root.BearingEngine = API;
 // Web Worker entry
@@ -747,7 +932,7 @@ if (typeof importScripts === 'function' && typeof window === 'undefined') {
   root.onmessage = e => {
     try {
       let last = 0;
-      const res = run(e.data, p => { const t = Date.now(); if (t - last > 120) { last = t; root.postMessage({ progress: p }); } });
+      const res = (e.data && e.data.mode === 'stepped' ? runStepped : run)(e.data, p => { const t = Date.now(); if (t - last > 120) { last = t; root.postMessage({ progress: p }); } });
       root.postMessage({ result: res });
     } catch (err) { root.postMessage({ error: String(err && err.stack || err) }); }
   };
