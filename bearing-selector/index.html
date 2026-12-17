@@ -40,7 +40,7 @@ nav.scroll a.x{font-weight:600;border-bottom-color:#fff}
 <header class="top band"><div class="wrap">
   <h1>Motor shaft bearing selector</h1>
   <p>Enter the shaft diameter, length, maximum speed and rotor core mass. The tool searches bearing counts and positions on a rotordynamic model of the shaft and picks bearings from the SKF catalogue.</p>
-  <nav class="scroll" aria-label="Sections"><a href="#tool">Calculator</a><a href="#checks">Checks</a><a href="#bearings">Bearings</a><a href="#loads">Loads</a><a href="#dynamics">Rotordynamics</a><a href="#search">Placement search</a><a href="#method">Method</a><a class="x" href="stepped.html">Stepped shaft designer</a></nav>
+  <nav class="scroll" aria-label="Sections"><a href="#tool">Calculator</a><a href="#history">Last results</a><a href="#checks">Checks</a><a href="#bearings">Bearings</a><a href="#loads">Loads</a><a href="#dynamics">Rotordynamics</a><a href="#search">Placement search</a><a href="#method">Method</a><a class="x" href="stepped.html">Stepped shaft designer</a></nav>
 </div></header>
 
 <style>
@@ -93,7 +93,7 @@ details.adv summary{cursor:pointer;font-weight:500;min-height:36px;display:flex;
     <details class="adv" id="advbox"><summary>Assumptions and limits (blank = automatic)</summary><div class="grp" id="adv"></div>
       <div class="mini"><button type="button" id="reset">Reset to automatic</button></div>
     </details>
-    <div class="mini"><button type="button" id="copy">Copy result summary</button><button type="button" data-ex="25,300,9000,4.5">Small, 9000 r/min</button><button type="button" data-ex="30,900,6000,7">Long shaft</button><button type="button" data-ex="90,1100,3000,200">Large motor</button></div>
+    <div class="mini"><button type="button" id="pdf">Download PDF summary</button><button type="button" id="copy">Copy result summary</button><button type="button" data-ex="25,300,9000,4.5">Small, 9000 r/min</button><button type="button" data-ex="30,900,6000,7">Long shaft</button><button type="button" data-ex="90,1100,3000,200">Large motor</button></div>
     <p class="sample">Opens with an example motor: 40 mm × 480 mm, 6000 r/min, 17 kg core, SS 420 shaft. The stator sits in the frame and does not load the shaft.</p>
   </form>
   <div class="hero">
@@ -107,6 +107,28 @@ details.adv summary{cursor:pointer;font-weight:500;min-height:36px;display:flex;
     <div class="why" id="why"></div>
   </div>
 </div></section>
+
+<style>
+#history{border-top:1px solid var(--line)}
+.hh{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+.hh button,.hc .hb button{min-height:40px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);cursor:pointer;font-size:14px}
+.hist{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+@media(max-width:900px){.hist{grid-template-columns:minmax(0,1fr)}}
+.hc{border:1px solid var(--line);border-radius:12px;padding:14px 16px;display:grid;gap:6px;align-content:start}
+.hc.now{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
+.hc .ht{display:flex;justify-content:space-between;gap:8px;font-size:13px;color:var(--mute)}
+.hc .hn{font-family:Spectral,Georgia,serif;font-size:24px;line-height:1.1}
+.hc .hi{font-size:14px;color:var(--mute)}
+.hc dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 12px;margin:4px 0;font-size:14px}
+.hc dt{color:var(--mute)}.hc dd{margin:0;font-variant-numeric:tabular-nums;text-align:end}
+.hc .hb{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}
+</style>
+<section class="band" id="history"><div class="wrap">
+  <div class="hh"><h2 id="hiH">Last three results</h2><button type="button" id="hclear">Clear list</button></div>
+  <p class="lede">Kept in this browser only. The highlighted card is the result shown above. Load any of them back into the calculator, or download its PDF summary.</p>
+  <div class="hist" id="hist"></div>
+</div></section>
+
 
 <style>
 .alt{background:var(--panel)}
@@ -245,6 +267,7 @@ details.tri summary{cursor:pointer;color:var(--acc);font-size:14px;min-height:32
 </div></section>
 
 <script src="engine.js"></script>
+<script src="report.js"></script>
 <script>
 {
 const $ = id => document.getElementById(id);
@@ -314,15 +337,14 @@ function readInputs() {
   return o;
 }
 function save() { try { localStorage.setItem('bsel-v2', JSON.stringify(readInputs())); } catch (e) {} }
+function applyInputs(o) {
+  for (const k of ['d', 'L', 'N']) if (o[k]) $(k).value = o[k];
+  $('mr').value = o.mr != null ? o.mr : '';
+  setAutos(true);
+  for (const id of IDS) { if (!(id in o)) continue; const el = $('a_' + id); if (CHK[id]) el.checked = !!o[id]; else el.value = String(o[id]); }
+}
 function load() {
-  try {
-    const o = JSON.parse(localStorage.getItem('bsel-v2') || 'null'); if (!o) return false;
-    for (const k of ['d', 'L', 'N']) if (o[k]) $(k).value = o[k];
-    $('mr').value = o.mr != null ? o.mr : '';
-    setAutos(true);
-    for (const id of IDS) { if (!(id in o)) continue; const el = $('a_' + id); if (CHK[id]) el.checked = !!o[id]; else el.value = String(o[id]); }
-    return true;
-  } catch (e) { return false; }
+  try { const o = JSON.parse(localStorage.getItem('bsel-v2') || 'null'); if (!o) return false; applyInputs(o); return true; } catch (e) { return false; }
 }
 
 /* ---------- worker ---------- */
@@ -392,6 +414,7 @@ function render(inp, R) {
   renderChecks(m, r);
   renderBearings(m, r);
   renderLoads(m, r);
+  curId = H.push(inp, R).id; renderHist();
   renderCharts(m, r, R);
   renderNTab(m, R);
 }
@@ -449,8 +472,8 @@ function renderNTab(m, R) {
 }
 
 /* ---------- shaft drawing ---------- */
-function drawShaft(m, r) {
-  const svg = $('shaft'), W = svg.clientWidth || 700;
+function drawShaft(m, r, el) {
+  const svg = el || $('shaft'), W = svg.clientWidth || 700;
   const L = m.L, pad = 24, sc = (W - 2 * pad) / L;
   const big = Math.max(m.Dr, ...r.bearings.map(b => b.chosen ? b.chosen.D : m.d * 2));
   let vs = sc; if (big * vs > 230) vs = 230 / big; if (m.d * vs < 10) vs = 10 / m.d;
@@ -664,6 +687,51 @@ const reDraw = () => { if (last && last.r.result) { drawShaft(last.r.model, last
 mq.addEventListener('change', reDraw);
 new MutationObserver(reDraw).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 
+
+/* ---------- last three results and PDF ---------- */
+const BR = window.BearingReport, H = BR.History('bsel-hist-u-v1', 3);
+let curId = null;
+function renderHist() {
+  const a = H.list();
+  $('hiH').textContent = a.length ? `Last ${a.length === 1 ? 'result' : a.length + ' results'}` : 'Last three results';
+  $('hist').innerHTML = a.length ? a.map((e, i) => {
+    const s = BR.summary(e.R); if (!s) return '';
+    return `<div class="hc${String(e.id) === String(curId) ? ' now' : ''}"><div class="ht"><span>${i === 0 ? 'Latest · ' : ''}${esc(BR.when(e.t))}</span><span class="tag ${s.ok ? 'ok' : 'no'}">${s.ok ? 'pass' : 'fail'}</span></div>
+      <div class="hn">${s.n} bearings · ${esc(s.desigs.join(' / '))}</div><div class="hi">${esc(describe(e.inp))}</div>
+      <dl>${s.seats ? `<dt>Seats</dt><dd>${s.seats.map(v => '#' + v).join(', ')}</dd>` : ''}<dt>Positions</dt><dd>${s.pos.map(v => fmt(v, v % 1 ? 1 : 0)).join(' · ')} mm</dd><dt>First critical</dt><dd>${fmt(s.Nc1)} r/min</dd><dt>Shortest life</dt><dd>${fmt(s.minL)} h</dd><dt>Shaft safety factor</dt><dd>${fmt(s.SF, 1)}</dd><dt>Max load, mid extension</dt><dd>${s.capMid != null ? (s.capMid < 2e6 ? fmt(s.capMid) + ' N' : 'over 2,000 kN') : '–'}</dd></dl>
+      <div class="hb"><button type="button" data-load="${e.id}">Load inputs</button><button type="button" data-pdf="${e.id}">Download PDF</button></div></div>`;
+  }).join('') : '<p class="why">No results yet. Each calculation is added here.</p>';
+}
+async function drawingPng(R) {
+  const host = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  host.style.cssText = 'position:absolute;left:-10000px;top:0;width:900px';
+  document.body.appendChild(host);
+  const root = document.documentElement, prev = root.getAttribute('data-theme');
+  root.setAttribute('data-theme', 'light');
+  try { drawShaft(R.model, R.result, host); } finally { if (prev == null) root.removeAttribute('data-theme'); else root.setAttribute('data-theme', prev); }
+  try { return await BR.svgPng(host); } catch (e) { return null; } finally { host.remove(); }
+}
+async function pdfFor(e, btn) {
+  if (!e || !e.R || !e.R.result) return;
+  const lab = btn.textContent; btn.disabled = true; btn.textContent = 'Preparing PDF…';
+  try {
+    const png = await drawingPng(e.R);
+    const blob = await BR.makePdf({ kind: 'uniform', inp: e.inp, R: e.R, when: BR.when(e.t), png, url: /github\.io$/.test(location.host) ? location.href.split('#')[0] : '' });
+    const st = await BR.save(fileName(e), blob);
+    btn.textContent = st === 'saved' ? 'Downloaded' : st === 'declined' ? 'Cancelled' : 'Busy, try again';
+  } catch (err) { $('prog').textContent = 'PDF error: ' + err.message; btn.textContent = lab; }
+  finally { btn.disabled = false; setTimeout(() => { btn.textContent = lab; }, 2200); }
+}
+$('hist').addEventListener('click', ev => {
+  const l = ev.target.closest('[data-load]'), p = ev.target.closest('[data-pdf]');
+  if (l) { const e = H.get(l.dataset.load); if (e) { applyInputs(e.inp); calc(); $('tool').scrollIntoView({ behavior: 'smooth' }); } }
+  if (p) pdfFor(H.get(p.dataset.pdf), p);
+});
+$('hclear').addEventListener('click', () => { H.clear(); curId = null; renderHist(); });
+$('pdf').addEventListener('click', ev => { if (!last || !last.r.result) return; const e = H.list().find(x => String(x.id) === String(curId)) || { id: 0, t: new Date().toISOString(), inp: last.inp, R: last.r }; pdfFor(e, ev.currentTarget); });
+renderHist();
+function describe(i) { return `Ø${fmt(i.d, i.d % 1 ? 1 : 0)} × ${fmt(i.L, i.L % 1 ? 1 : 0)} mm · ${fmt(i.N)} r/min · ${i.mr != null ? fmt(i.mr, 1) + ' kg core' : 'core estimated'}`; }
+function fileName(e) { return `bearing-selection-d${e.inp.d}-L${e.inp.L}-${e.inp.N}rpm-${BR.stamp(e.t)}.pdf`.replace(/[^A-Za-z0-9._-]/g, '-'); }
 catTable();
 if (!load()) setAutos(true);
 calc();

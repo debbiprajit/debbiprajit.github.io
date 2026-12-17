@@ -15,6 +15,8 @@ Pages:
 
 Both pages have a Uniform / Stepped switch at the top of the calculator, and both report the loads on every unsupported region (overhangs and spans) plus the maximum radial load and attached mass the drive-end extension can take with the designed bearings.
 
+Each page keeps the last three results in the browser (localStorage), with buttons to load their inputs again or download a PDF summary. `report.js` builds the PDF in the browser with jsPDF 2.5.1 and jsPDF-AutoTable 3.8.2, loaded from jsDelivr on first use.
+
 `engine.js` is the shared calculation engine (also runs in a Web Worker). Default shaft material: SS 420 (EN 1.4021) +QT700.
 
 Verify final selections with SKF Bearing Select and a detailed rotordynamic analysis before release.
