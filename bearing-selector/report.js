@@ -11,7 +11,7 @@ const libs = () => libP || (libP = LIBS.reduce((p, u) => p.then(() => loadScript
 const fmt = (v, d = 0) => v == null || !isFinite(v) ? '-' : Number(v).toLocaleString('en-US', { maximumFractionDigits: d, minimumFractionDigits: d });
 // standard PDF fonts cover Latin-1 only
 const T = s => String(s == null ? '' : s).replace(/≥/g, '>=').replace(/≤/g, '<=').replace(/[−–—]/g, '-').replace(/′/g, "'").replace(/[“”]/g, '"').replace(/[‘’]/g, "'")
-  .replace(/…/g, '...').replace(/[\u00a0\u202f\u2009]/g, ' ').replace(/₁/g, '1').replace(/µ/g, 'u').replace(/[^\x00-\xff]/g, '?');
+  .replace(/…/g, '...').replace(/[\u00a0\u202f\u2009]/g, ' ').replace(/₁/g, '1').replace(/µ/g, 'u').replace(/[⁰⁴-⁹]/g, c => '^' + '0123456789'['⁰¹²³⁴⁵⁶⁷⁸⁹'.indexOf(c)]).replace(/[^\x00-\xff]/g, '?');
 const ROLE = { loc: 'locating', spring: 'axially free, wave spring', float: 'non-locating', crb: 'non-locating (NU)' };
 const FAIL = { crit: 'first critical speed too close to the speed range', slope: 'bearing misalignment too large', defl: 'rotor deflection too large for the air gap', fatigue: 'shaft safety factor too low', bearing: 'no catalogue bearing passes at one or more positions', geometry: 'bearings do not fit the shaft', speed: 'no catalogue bearing at this bore is rated for the speed' };
 const SROLE = { coupling: 'Drive end (coupling)', plain: 'Plain / shoulder', seat: 'Bearing seat', core: 'Rotor core seat' };
@@ -106,13 +106,14 @@ async function makePdf(o) {   // o: {kind, inp, R, when, png:{data,w,h}|null, ur
   if (o.kind !== 'stepped') ins.push(['Shaft diameter / length', `Ø${fmt(m.d, 1)} mm x ${fmt(m.L, 1)} mm (bearing bore ${m.bore} mm)`]);
   ins.push(['Speed range', `0 - ${fmt(m.N)} r/min`],
     ['Rotor core', `${fmt(m.mr, 1)} kg (${m.mrGiven ? 'entered' : 'estimated'}), OD ${fmt(m.Dr)} mm, stack ${fmt(m.Ls)} mm`],
-    ['Shaft material', `${m.mat.name}: Rm ${fmt(m.mat.Sut / 1e6)} MPa, Rp0.2 ${fmt(m.mat.Sy / 1e6)} MPa, E ${fmt(m.Emod / 1e9)} GPa`],
-    ['Drive', `${DRIVE[inp.drive] || inp.drive}: radial load ${fmt(m.Fext)} N at x = ${fmt(m.xload)} mm, attached mass ${fmt(m.mAtt, 2)} kg, torque ${fmt(m.T)} N·m`],
+    ['Shaft material', `${m.mat.name}: tensile ${fmt(m.mat.Sut / 1e6)} MPa, yield ${fmt(m.mat.Sy / 1e6)} MPa, E ${fmt(m.Emod / 1e9, m.Emod % 1e9 ? 1 : 0)} GPa, density ${fmt(m.rho)} kg/m3 (${m.mat.basis})`],
+    ['Load on coupling', `${fmt(m.Fext)} N radial at x = ${fmt(m.xload)} mm, ${m.FcGiven ? 'entered' : 'estimated for ' + (DRIVE[inp.drive] || inp.drive).toLowerCase()}; coupling mass ${fmt(m.mAtt, 2)} kg; torque ${fmt(m.T)} N·m`],
     ['Unbalance', `ISO 21940 grade G${inp.G}: ${fmt(m.Fub + m.FubA)} N at max speed`],
     ['Air gap / magnetic pull', `${fmt(m.gapmm, 2)} mm; ${inp.ump ? `pull included (${inp.ecc} % eccentricity, ${fmt(m.km / 1e6, 1)} N/µm negative stiffness)` : 'pull not included'}`],
     ['Bearings', `target L10h ${fmt(inp.life)} h at ${inp.rel} % reliability; ${SEALS[inp.seal] || inp.seal}; clearance ${inp.clr}; housing stiffness ${fmt(m.kh / 1e6)} N/µm`],
     ['Limits', `critical speed margin ${inp.SM} %; rotor deflection <= ${inp.airFrac} % of air gap; shaft SF >= ${inp.SFt}; misalignment ${inp.slopeBall}' ball, ${inp.slopeRoller}' roller`]);
   table(['Item', 'Value'], ins, { columnStyles: { 0: { cellWidth: 42, fontStyle: 'bold' } } });
+  if (R.warnings && R.warnings.length) { head('Notes'); R.warnings.forEach(w => para((w.row ? 'Step ' + w.row + ': ' : '') + w.t, 9)); }
   // checks
   head('Checks against limits');
   table(['Check', 'Result', 'Limit', 'Use of limit', 'Status'], checkRows(m, r), {

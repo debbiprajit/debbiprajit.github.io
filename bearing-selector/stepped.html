@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="app-version" content="2026-12-17.4">
+<meta name="app-version" content="2026-12-17.5">
 <title>Stepped shaft designer</title>
 <meta name="claude:search" content="An engineering design page for stepped electric motor shafts: enter each step of the shaft (drive-end coupling, bearing seats, rotor core seat, shoulders) with diameter, length, fillet radius and keyseat, plus speed and rotor core mass. It chooses how many bearings and which seats, selects SKF bearings, and checks critical speed, deflection, shoulder-fillet and keyseat fatigue strength and bearing life, with a shaft drawing and charts. Also called a shaft design calculator or stepped shaft analysis tool.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -55,6 +55,7 @@ label.f b{color:var(--ink);font-weight:500;font-size:15px}
 .inrow:focus-within{border-color:var(--acc)}
 .inrow input{border:0;background:none;padding:10px 12px;font-size:22px;width:100%;font-variant-numeric:tabular-nums;outline:none}
 .inrow span{padding-right:12px;color:var(--mute);font-size:15px}
+.inrow select{border:0;background:none;padding:12px;font-size:17px;width:100%;outline:none;color:var(--ink);font-family:inherit;min-height:48px;cursor:pointer}
 .run{margin-top:14px;width:100%;min-height:48px;border:0;border-radius:8px;background:var(--acc);color:light-dark(#fff,#0d0e18);font-weight:600;font-size:17px;cursor:pointer}
 .run:disabled{opacity:.6;cursor:progress}
 #prog{font-size:14px;color:var(--mute);min-height:22px;margin-top:8px}
@@ -133,7 +134,9 @@ details.tri summary{cursor:pointer;color:var(--acc);font-size:14px;min-height:32
 @media(max-width:520px){.st{grid-template-columns:22px repeat(3,minmax(0,1fr)) 40px 40px}.st .no{grid-row:1/3;align-self:start;padding-top:10px}.st select{grid-column:2/6;grid-row:1}.st .xb{grid-column:6;grid-row:1}.st .in-d{grid-column:2;grid-row:2}.st .in-L{grid-column:3;grid-row:2}.st .in-r{grid-column:4;grid-row:2}.st .kb{grid-column:5;grid-row:2}.st.hd span:nth-child(1),.st.hd span:nth-child(2),.st.hd span:nth-child(7){display:none}.st.hd span:nth-child(3){grid-column:2}.st.hd span:nth-child(4){grid-column:3}.st.hd span:nth-child(5){grid-column:4}.st.hd span:nth-child(6){grid-column:5}}
 .tot{font-size:14px;color:var(--mute);margin-top:8px}
 .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;margin-top:14px}
+.one{display:grid;gap:12px;margin-top:12px}
 .warn{list-style:none;padding:0;margin:8px 0 0;display:grid;gap:6px}
+.warn:empty{display:none}
 .warn li{font-size:15px;padding:8px 12px;border-radius:8px;background:var(--panel);border-left:4px solid var(--s2)}
 </style>
 <section class="band" id="tool"><div class="wrap tool">
@@ -147,6 +150,10 @@ details.tri summary{cursor:pointer;color:var(--acc);font-size:14px;min-height:32
     <div class="two">
       <label class="f"><b>Maximum speed</b><span class="inrow"><input id="N" type="number" inputmode="decimal" min="100" max="9000" step="any" value="6000" required><span>r/min</span></span></label>
       <label class="f"><b>Rotor core mass</b><span class="inrow"><input id="mr" type="number" inputmode="decimal" min="0" step="any" value="17"><span>kg</span></span></label>
+    </div>
+    <div class="one">
+      <label class="f"><b>Shaft material</b><span class="inrow"><select id="mat"></select></span></label>
+      <label class="f"><b>Load on coupling</b>radial force at the middle of the coupling steps. Blank = estimate<span class="inrow"><input id="Fc" type="number" inputmode="decimal" min="0" max="1000000" step="any"><span>N</span></span></label>
     </div>
     <button class="run" id="go" type="submit">Design shaft</button>
     <div id="prog" role="status" aria-live="polite"></div>
@@ -273,20 +280,20 @@ details.tri summary{cursor:pointer;color:var(--acc);font-size:14px;min-height:32
     <div>
       <h3>Strength</h3>
       <p>At every shoulder, the stress concentration uses Peterson's fit <span class="eq">K<sub>t</sub> = A (r/d)<sup>b</sup></span> for the step's D/d, for bending and torsion. The bending value is raised 15 % because Peterson's charts read low for shoulder fillets. Keyed steps use end-milled keyseat factors of 2.14 and 3.0. Notch sensitivity uses Neuber's formula: <span class="eq">K<sub>f</sub> = 1 + q (K<sub>t</sub> − 1)</span>, <span class="eq">q = 1 / (1 + √a / √r)</span>.</p>
-      <p>Fatigue uses DE-Goodman with Marin surface and size factors at each step's diameter, plus a von Mises yield check. Default material is SS 420 (EN 1.4021) +QT700. "Ø needed" solves the same equations for diameter at the target safety factor.</p>
+      <p>Fatigue uses DE-Goodman with Marin surface and size factors at each step's diameter, plus a von Mises yield check. Materials, at specification minimum strength: SS 420 +QT700 (700 / 500 MPa, E 200 GPa), aluminium 7075-T6 (530 / 455 MPa up to Ø100 mm, E 71.7 GPa) and mild steel IS 2062 E250 (410 MPa, yield 250 / 240 / 230 MPa below 20, 20–40 and above 40 mm, E 200 GPa). The strength grade follows the largest step, which sets the bar size. Steels use <span class="eq">S′<sub>e</sub> = 0.5 R<sub>m</sub></span>. Aluminium has no endurance limit, so it uses its fatigue strength of 159 MPa at 5×10⁸ cycles, with notch sensitivity q = 1 (K<sub>f</sub> = K<sub>t</sub>). "Ø needed" solves the same equations for diameter at the target safety factor.</p>
       <h3>Suggestions</h3>
       <p>If the critical speed or deflection fails, the tool enlarges all non-seat steps together until the chosen layout passes, and reports the diameters.</p>
       <h3>Unsupported regions and drive-end capacity</h3>
-      <p>Region loads add up shaft weight, core weight, the attached mass, the drive load, magnetic pull and amplified unbalance on each overhang and span, all as worst-case magnitudes. For the capacity figures, the selected bearings and their stiffness stay fixed. A radial force at the shoulder, middle or tip of the drive-end extension is then raised, by bisection, until a check fails: bearing life, static safety, misalignment, air-gap deflection or shaft strength. The maximum mass is found the same way and also includes the first critical speed.</p>
+      <p>The load on coupling is a radial force at the middle of the drive-end (coupling) steps, either entered or estimated from the drive type and torque. Region loads add up shaft weight, core weight, the attached mass, the coupling load, magnetic pull and amplified unbalance on each overhang and span, all as worst-case magnitudes. For the capacity figures, the selected bearings and their stiffness stay fixed. A radial force at the shoulder, middle or tip of the drive-end extension is then raised, by bisection, until a check fails: bearing life, static safety, misalignment, air-gap deflection or shaft strength. The maximum mass is found the same way and also includes the first critical speed.</p>
       <h3>Not modelled</h3>
       <p>Fretting at press-fitted core and bearing seats, undercuts and grooves (circlip grooves need their own stress check), gyroscopic and damping effects, thermal growth and modified life (a<sub>SKF</sub>).</p>
     </div>
   </div>
-  <p class="src">Page version 2026-12-17.4. Sources: SKF product tables for deep groove ball and cylindrical roller bearings; ISO 281; ISO 21940-11; API 541; Peterson's Stress Concentration Factors (shoulder fillet curve fits); Noda et al. and Tipton et al. on Peterson shoulder-fillet errors; Shigley's Mechanical Engineering Design (keyseat factors, Neuber notch sensitivity, DE-Goodman); EN 10088-3 for 1.4021.</p>
+  <p class="src">Page version 2026-12-17.5. Sources: SKF product tables for deep groove ball and cylindrical roller bearings; ISO 281; ISO 21940-11; API 541; Peterson's Stress Concentration Factors (shoulder fillet curve fits); Noda et al. and Tipton et al. on Peterson shoulder-fillet errors; Shigley's Mechanical Engineering Design (keyseat factors, Neuber notch sensitivity, DE-Goodman); EN 10088-3 for 1.4021; ASTM B211M and ASM data for aluminium 7075-T6; IS 2062 for mild steel E250.</p>
 </div></section>
 
-<script src="engine.js?v=2026-12-17.4"></script>
-<script src="report.js?v=2026-12-17.4"></script>
+<script src="engine.js?v=2026-12-17.5"></script>
+<script src="report.js?v=2026-12-17.5"></script>
 <script>
 {
 const $ = id => document.getElementById(id);
@@ -312,7 +319,8 @@ function drawRows() {
     <button type="button" class="xb" data-del="${i}" aria-label="Remove step ${i + 1}">×</button></div>`).join('');
   total();
 }
-function total() { const L = steps.reduce((a, s) => a + (+s.L || 0), 0); $('tot').textContent = `${steps.length} steps · total length ${fmt(L, 1)} mm · ${steps.filter(s => s.role === 'seat').length} bearing seats`; }
+function total() { const L = steps.reduce((a, s) => a + (+s.L || 0), 0); $('tot').textContent = `${steps.length} steps · total length ${fmt(L, 1)} mm · ${steps.filter(s => s.role === 'seat').length} bearing seats`; estFc(); }
+$('frm').addEventListener('input', e => { if (e.target.id !== 'Fc') estFc(); });
 $('rows').addEventListener('input', e => {
   const m = e.target.id.match(/^s(\d+)(role|d|L|r|k)$/); if (!m) return;
   const s = steps[+m[1]], k = m[2];
@@ -322,25 +330,24 @@ $('rows').addEventListener('input', e => {
 $('rows').addEventListener('change', e => { if (/role$/.test(e.target.id)) { const s = steps[+e.target.id.match(/\d+/)[0]]; s.role = e.target.value; total(); } });
 $('rows').addEventListener('click', e => { const b = e.target.closest('[data-del]'); if (!b) return; if (steps.length <= 2) { $('prog').textContent = 'A shaft needs at least two steps.'; return; } steps.splice(+b.dataset.del, 1); drawRows(); });
 $('add').addEventListener('click', () => { const l = steps[steps.length - 1] || { d: 30 }; steps.push({ role: 'plain', d: l.d, L: 20, r: 1, key: false }); drawRows(); });
-$('exA').addEventListener('click', () => { steps = EX.A.map(r => ({ role: r[0], d: r[1], L: r[2], r: r[3], key: r[4] })); $('mr').value = 17; $('N').value = 6000; drawRows(); calc(); });
-$('exB').addEventListener('click', () => { steps = EX.B.map(r => ({ role: r[0], d: r[1], L: r[2], r: r[3], key: r[4] })); $('mr').value = 7; $('N').value = 6000; drawRows(); calc(); });
+$('exA').addEventListener('click', () => { steps = EX.A.map(r => ({ role: r[0], d: r[1], L: r[2], r: r[3], key: r[4] })); $('mr').value = 17; $('N').value = 6000; $('Fc').value = ''; drawRows(); estFc(); calc(); });
+$('exB').addEventListener('click', () => { steps = EX.B.map(r => ({ role: r[0], d: r[1], L: r[2], r: r[3], key: r[4] })); $('mr').value = 7; $('N').value = 6000; $('Fc').value = ''; drawRows(); estFc(); calc(); });
 
 /* ---------- assumptions ---------- */
 const GROUPS = [
  ['Rotor and air gap', [['Dr', 'Rotor core outside diameter (blank = from core mass)', 'mm'], ['gap', 'Air gap (radial)', 'mm'], ['vertical', 'Shaft orientation', '', [['false', 'Horizontal'], ['true', 'Vertical']]]]],
  ['Drive and loads', [
-  ['drive', 'Drive type', '', [['coupling', 'Flexible coupling'], ['vbelt', 'V-belt'], ['tbelt', 'Toothed belt'], ['gear', 'Spur gear'], ['none', 'None (integrated)'], ['custom', 'Custom radial load']]],
+  ['drive', 'Drive type (estimates the coupling load when that is blank)', '', [['coupling', 'Flexible coupling'], ['vbelt', 'V-belt'], ['tbelt', 'Toothed belt'], ['gear', 'Spur gear'], ['none', 'None (integrated)']]],
   ['T', 'Rated torque', 'N·m'], ['TRV', 'Torque per rotor volume', 'kN·m/m³'], ['Dp', 'Coupling / pulley / gear pitch diameter', 'mm'],
-  ['Fcustom', 'Custom radial load at shaft end', 'N'], ['mAtt', 'Mass on shaft end (coupling, pulley)', 'kg'], ['Fax', 'External axial load', 'N'], ['G', 'Balance grade G', 'mm/s']]],
+  ['mAtt', 'Mass on shaft end (coupling, pulley)', 'kg'], ['Fax', 'External axial load', 'N'], ['G', 'Balance grade G', 'mm/s']]],
  ['Magnetic pull', [['ump', 'Include unbalanced magnetic pull', 'chk'], ['Bpk', 'Peak air-gap flux density', 'T'], ['ecc', 'Initial eccentricity', '% gap'], ['kred', 'Reduction factor (parallel paths)', '']]],
  ['Bearings and life', [
   ['life', 'Target L10h life', 'h'], ['rel', 'Reliability', '', [['90', '90 % (L10)'], ['95', '95 %'], ['99', '99 %']]],
   ['seal', 'Sealing', '', [['2Z', 'Shields (-2Z)'], ['open', 'Open'], ['2RSH', 'Contact seals (-2RSH)']]], ['clr', 'Internal clearance', '', [['C3', 'C3'], ['CN', 'Normal']]],
   ['nu', 'Grease base-oil viscosity at running temp.', 'mm²/s'], ['kpre', 'Minimum spring preload factor', 'kN/mm'], ['kpreMax', 'Maximum spring preload factor', 'kN/mm'],
   ['s0min', 'Minimum static safety s0', ''], ['kh', 'Housing radial stiffness', 'N/µm'], ['same', 'Same bearing at every seat (equal bores)', 'chk']]],
- ['Limits and material', [
+ ['Limits', [
   ['SM', 'Critical speed separation margin', '%'], ['airFrac', 'Max rotor deflection', '% gap'], ['slopeBall', 'Ball bearing misalignment limit', 'arcmin'], ['slopeRoller', 'Roller bearing misalignment limit', 'arcmin'],
-  ['mat', 'Shaft material', '', [['SS420QT700', 'SS 420 (1.4021) +QT700'], ['SS420QT800', 'SS 420 (1.4021) +QT800'], ['SS420A', 'SS 420 annealed'], ['C45', 'C45 normalised'], ['42CrMo4', '42CrMo4 Q&T'], ['34CrNiMo6', '34CrNiMo6 Q&T']]],
   ['SFt', 'Minimum shaft safety factor', ''], ['nMax', 'Most bearings to try', '']]]
 ];
 const SEL = {}, CHK = {};
@@ -350,6 +357,11 @@ $('adv').innerHTML = GROUPS.map(([g, fs]) => '<h4>' + g + '</h4>' + fs.map(([id,
   return `<label class="fl" for="a_${id}"><span>${lab}${unit ? ' <small>' + unit + '</small>' : ''}</span><input id="a_${id}" type="number" step="any" inputmode="decimal"></label>`;
 }).join('')).join('');
 const IDS = GROUPS.flatMap(g => g[1].map(f => f[0]));
+$('mat').innerHTML = Object.entries(E.MATS).map(([k, m]) => `<option value="${k}">${m.name}</option>`).join('');
+const matShort = k => E.MATS[E.matKey(k)].short;
+function estFc() {   // coupling-load estimate shown while the field is blank
+  try { const o = readInputs(); delete o.Fc; if (!(o.N > 0) || o.segs.some(g => !(g.d > 0) || !(g.L > 0))) return; $('Fc').placeholder = 'est. ' + fmt(E.makeSteppedModel(o).FextEst); } catch (e) {}
+}
 function setAutos(reset) {
   const D = E.defaults(40, 480, +$('N').value || 3000);
   for (const id of IDS) {
@@ -359,10 +371,12 @@ function setAutos(reset) {
     el.placeholder = D[id] == null || ['Dr', 'gap', 'T', 'mAtt', 'Dp', 'kh'].includes(id) ? 'auto' : String(D[id]);
     if (reset) el.value = '';
   }
+  estFc();
 }
 function readInputs() {
-  const o = { mode: 'stepped', N: +$('N').value, segs: steps.map(s => ({ role: s.role, d: +s.d, L: +s.L, r: s.r === '' ? 1 : +s.r, key: !!s.key })) };
+  const o = { mode: 'stepped', N: +$('N').value, mat: $('mat').value, segs: steps.map(s => ({ role: s.role, d: +s.d, L: +s.L, r: s.r === '' ? 1 : +s.r, key: !!s.key })) };
   if ($('mr').value !== '') o.mr = +$('mr').value;
+  if ($('Fc').value !== '') o.Fc = +$('Fc').value;
   for (const id of IDS) {
     const el = $('a_' + id);
     if (CHK[id]) o[id] = el.checked;
@@ -376,9 +390,17 @@ function save() { try { localStorage.setItem(KEY, JSON.stringify(readInputs()));
 function applyInputs(o) {
   steps = o.segs.map(s => ({ role: s.role, d: s.d, L: s.L, r: s.r, key: !!s.key }));
   $('N').value = o.N; $('mr').value = o.mr != null ? o.mr : '';
+  $('mat').value = E.matKey(o.mat);
+  $('Fc').value = o.Fc != null ? o.Fc : o.drive === 'custom' && o.Fcustom != null ? o.Fcustom : '';   // older saves kept a custom load under Assumptions
   setAutos(true);
-  for (const id of IDS) { if (!(id in o)) continue; const el = $('a_' + id); if (CHK[id]) el.checked = !!o[id]; else el.value = String(o[id]); }
+  for (const id of IDS) {
+    if (!(id in o)) continue; const el = $('a_' + id);
+    if (CHK[id]) el.checked = !!o[id];
+    else if (SEL[id]) { if ([...el.options].some(op => op.value === String(o[id]))) el.value = String(o[id]); }
+    else el.value = String(o[id]);
+  }
   drawRows();
+  estFc();
 }
 function load() {
   try { const o = JSON.parse(localStorage.getItem(KEY) || 'null'); if (!o || !o.segs || o.segs.length < 2) return false; applyInputs(o); return true; } catch (e) { return false; }
@@ -386,10 +408,10 @@ function load() {
 
 /* ---------- run ---------- */
 let worker = null, busy = false, last = null;
-try { worker = new Worker('engine.js?v=2026-12-17.4'); } catch (e) { worker = null; }
+try { worker = new Worker('engine.js?v=2026-12-17.5'); } catch (e) { worker = null; }
 function calc() {
   const inp = readInputs();
-  const bad = inp.segs.some(s => !(s.d > 0) || !(s.L > 0)) ? 'Every step needs a diameter and a length above zero.' : inp.segs.reduce((a, s) => a + s.L, 0) < 10 ? 'Total shaft length must be at least 10 mm.' : !(inp.N >= 100 && inp.N <= 9000) ? 'Speed must be 100–9000 r/min.' : inp.mr != null && !(inp.mr >= 0) ? 'Core mass must be zero or more.' : '';
+  const bad = inp.segs.some(s => !(s.d > 0) || !(s.L > 0)) ? 'Every step needs a diameter and a length above zero.' : inp.segs.reduce((a, s) => a + s.L, 0) < 10 ? 'Total shaft length must be at least 10 mm.' : !(inp.N >= 100 && inp.N <= 9000) ? 'Speed must be 100–9000 r/min.' : inp.mr != null && !(inp.mr >= 0) ? 'Core mass must be zero or more.' : inp.Fc != null && !(inp.Fc >= 0 && inp.Fc <= 1e6) ? 'Load on coupling must be 0–1,000,000 N.' : '';
   if (bad) { $('prog').textContent = bad; return; }
   if (busy) return;
   busy = true; $('go').disabled = true; $('prog').textContent = 'Building model…'; save();
@@ -417,7 +439,7 @@ const SECS = ['checks', 'steps', 'bearings', 'loads', 'dynamics', 'search'];
 function render(inp, R) {
   const r = R.result, m = R.model;
   $('prog').textContent = `Done in ${fmt(R.ms / 1000, 1)} s · ${fmt(R.perN.length ? R.perN[R.perN.length - 1].evals : 0)} designs analysed`;
-  $('warns').innerHTML = R.warnings.map(w => `<li>Step ${w.row}: ${esc(w.t)}</li>`).join('');
+  $('warns').innerHTML = R.warnings.map(w => `<li>${w.row ? 'Step ' + w.row + ': ' : ''}${esc(w.t)}</li>`).join('');
   const blocked = !!R.seatIssue || !r;
   SECS.forEach(id => { $(id).style.display = blocked ? 'none' : ''; });
   if (blocked) {
@@ -472,8 +494,8 @@ function renderChecks(m, r) {
   }).join('');
   const D = [
     ['Rotor core mass', fmt(m.mr, 1) + ' kg' + (m.mrGiven ? ' (entered)' : ' (estimated)')], ['Core outside diameter', fmt(m.Dr) + ' mm' + (m.mrGiven && !m.DrGiven ? ' (from mass)' : '')],
-    ['Shaft material', m.mat.name], ['Rated torque', fmt(m.T) + ' N·m'], ['Power at max speed', fmt(m.Ppow, 1) + ' kW'],
-    ['Drive radial load', fmt(m.Fext) + ' N'], ['Residual unbalance force', fmt(m.Fub + m.FubA) + ' N × ' + fmt(r.DAF, 2)],
+    ['Shaft material', m.mat.name], ['Shaft strength', `tensile ${fmt(m.mat.Sut / 1e6)} / yield ${fmt(m.mat.Sy / 1e6)} MPa`], ['Rated torque', fmt(m.T) + ' N·m'], ['Power at max speed', fmt(m.Ppow, 1) + ' kW'],
+    ['Load on coupling', fmt(m.Fext) + ' N' + (m.FcGiven ? ' (entered)' : ' (estimated)')], ['Residual unbalance force', fmt(m.Fub + m.FubA) + ' N × ' + fmt(r.DAF, 2)],
     ['Air gap', fmt(m.gapmm, 2) + ' mm'], ['Magnetic pull stiffness', '−' + fmt(m.km / 1e6, 1) + ' N/µm'],
     ['Critical speed without magnetic pull', fmt(r.Nc1noUMP) + ' r/min'], ['Bearing seat bore', m.bore + ' mm'], ['System L10h', fmt(r.Lsys) + ' h']
   ];
@@ -670,7 +692,7 @@ $('reset').addEventListener('click', () => { setAutos(true); calc(); });
 $('copy').addEventListener('click', () => {
   if (!last || !last.r.result) return;
   const r = last.r.result, i = last.inp;
-  const txt = `Stepped shaft, 0–${i.N} r/min, core ${fmt(last.r.model.mr, 1)} kg\nSteps (DE first): ` + i.segs.map((s, k) => `${k + 1} ${E.ROLES[s.role]} Ø${s.d}×${s.L}`).join('; ') +
+  const txt = `Stepped shaft, 0–${i.N} r/min, core ${fmt(last.r.model.mr, 1)} kg, ${last.r.model.mat.name}, load on coupling ${fmt(last.r.model.Fext)} N${last.r.model.FcGiven ? '' : ' (estimated)'}\nSteps (DE first): ` + i.segs.map((s, k) => `${k + 1} ${E.ROLES[s.role]} Ø${s.d}×${s.L}`).join('; ') +
     `\nBearings: ${r.n}${r.feasible ? '' : ' (not all checks pass)'} on seats ${r.seatsUsed.join(', ')}\n` + r.bearings.map((b, k) => `${posName(k, r.n)} at ${fmt(b.x, 1)} mm: ${b.chosen ? b.chosen.full : 'none'} (${ROLE[b.role]}), Fr ${fmt(b.R)} N, L10h ${b.chosen ? fmt(b.chosen.L10h) : '–'} h`).join('\n') +
     `\n${r.arrangement}${r.Fpre ? ', wave spring ' + fmt(r.Fpre) + ' N' : ''}\nFirst critical speed ${fmt(r.Nc1)} r/min (required ≥ ${fmt(last.r.model.Nreq)}), rotor deflection ${fmt(r.yCore, 1)} µm, lowest shaft SF ${fmt(Math.min(r.SFmin, r.SYmin), 1)}, system L10h ${fmt(r.Lsys)} h`;
   navigator.clipboard.writeText(txt).then(() => { $('copy').textContent = 'Copied'; setTimeout(() => $('copy').textContent = 'Copy result summary', 1500); }, () => { $('prog').textContent = 'Copy was blocked by the browser.'; });
@@ -725,7 +747,7 @@ $('hist').addEventListener('click', ev => {
 $('hclear').addEventListener('click', () => { H.clear(); curId = null; renderHist(); });
 $('pdf').addEventListener('click', ev => { if (!last || !last.r.result) return; const e = H.list().find(x => String(x.id) === String(curId)) || { id: 0, t: new Date().toISOString(), inp: last.inp, R: last.r }; pdfFor(e, ev.currentTarget); });
 renderHist();
-function describe(i) { return `${i.segs.length} steps · ${fmt(i.segs.reduce((a, g) => a + g.L, 0), 1).replace(/\.0$/, '')} mm · ${fmt(i.N)} r/min · ${i.mr != null ? fmt(i.mr, 1) + ' kg core' : 'core estimated'}`; }
+function describe(i) { return `${i.segs.length} steps · ${fmt(i.segs.reduce((a, g) => a + g.L, 0), 1).replace(/\.0$/, '')} mm · ${fmt(i.N)} r/min · ${i.mr != null ? fmt(i.mr, 1) + ' kg core' : 'core estimated'} · ${matShort(i.mat)} · ${i.Fc != null ? fmt(i.Fc) + ' N on coupling' : 'coupling load estimated'}`; }
 function fileName(e) { return `stepped-shaft-design-${e.inp.N}rpm-${BR.stamp(e.t)}.pdf`.replace(/[^A-Za-z0-9._-]/g, '-'); }
 if (!load()) setAutos(true);
 drawRows();

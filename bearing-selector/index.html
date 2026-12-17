@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="app-version" content="2026-12-17.4">
+<meta name="app-version" content="2026-12-17.5">
 <title>Motor shaft bearing selector</title>
 <meta name="claude:search" content="An engineering calculator for electric motor shafts: enter shaft diameter, length, maximum speed and rotor core mass, and it works out how many rolling bearings the shaft needs, where to place them and which SKF deep groove ball or cylindrical roller bearing to use. It runs a finite element rotordynamic model, checks critical speed, deflection, misalignment, shaft fatigue and ISO 281 bearing life, and shows the shaft drawing, charts and an iteration history. Also known as a bearing selection tool, shaft critical speed calculator or rotor bearing layout optimiser.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -57,6 +57,9 @@ label.f b{color:var(--ink);font-weight:500;font-size:15px}
 .inrow:focus-within{border-color:var(--acc)}
 .inrow input{border:0;background:none;padding:10px 12px;font-size:22px;width:100%;font-variant-numeric:tabular-nums;outline:none}
 .inrow span{padding-right:12px;color:var(--mute);font-size:15px}
+.inrow select{border:0;background:none;padding:12px;font-size:17px;width:100%;outline:none;color:var(--ink);font-family:inherit;min-height:48px;cursor:pointer}
+.warn{list-style:none;padding:0;margin:8px 0 0;display:grid;gap:6px}.warn:empty{display:none}
+.warn li{font-size:15px;padding:8px 12px;border-radius:8px;background:var(--panel);border-left:4px solid var(--s2)}
 .run{margin-top:14px;width:100%;min-height:48px;border:0;border-radius:8px;background:var(--acc);color:light-dark(#fff,#0d0e18);font-weight:600;font-size:17px;cursor:pointer}
 .run:disabled{opacity:.6;cursor:progress}
 #prog{font-size:14px;color:var(--mute);min-height:22px;margin-top:8px}
@@ -90,6 +93,8 @@ details.adv summary{cursor:pointer;font-weight:500;min-height:36px;display:flex;
       <label class="f"><b>Shaft length</b>overall, drive end to non-drive end<span class="inrow"><input id="L" type="number" inputmode="decimal" min="10" max="3000" step="any" value="480" required><span>mm</span></span></label>
       <label class="f"><b>Maximum speed</b>top of the 0 – n operating range<span class="inrow"><input id="N" type="number" inputmode="decimal" min="100" max="9000" step="any" value="6000" required><span>r/min</span></span></label>
       <label class="f"><b>Rotor core mass</b>laminations with bars or magnets, mounted on the shaft. Blank = estimate<span class="inrow"><input id="mr" type="number" inputmode="decimal" min="0" step="any" value="17"><span>kg</span></span></label>
+      <label class="f"><b>Shaft material</b>sets the shaft's strength, stiffness and weight<span class="inrow"><select id="mat"></select></span></label>
+      <label class="f"><b>Load on coupling</b>radial force at the coupling, halfway along the drive-end extension. Blank = estimate<span class="inrow"><input id="Fc" type="number" inputmode="decimal" min="0" max="1000000" step="any"><span>N</span></span></label>
     </div>
     <button class="run" id="go" type="submit">Calculate</button>
     <div id="prog" role="status" aria-live="polite"></div>
@@ -97,7 +102,7 @@ details.adv summary{cursor:pointer;font-weight:500;min-height:36px;display:flex;
       <div class="mini"><button type="button" id="reset">Reset to automatic</button></div>
     </details>
     <div class="mini"><button type="button" id="pdf">Download PDF summary</button><button type="button" id="copy">Copy result summary</button><button type="button" data-ex="25,300,9000,4.5">Small, 9000 r/min</button><button type="button" data-ex="30,900,6000,7">Long shaft</button><button type="button" data-ex="90,1100,3000,200">Large motor</button></div>
-    <p class="sample">Opens with an example motor: 40 mm × 480 mm, 6000 r/min, 17 kg core, SS 420 shaft. The stator sits in the frame and does not load the shaft.</p>
+    <p class="sample">Opens with an example motor: 40 mm × 480 mm, 6000 r/min, 17 kg core, SS 420 shaft, coupling load estimated. The stator sits in the frame and does not load the shaft.</p>
   </form>
   <div class="hero">
     <svg id="shaft" role="img" aria-label="Shaft drawing with bearing positions"></svg>
@@ -107,6 +112,7 @@ details.adv summary{cursor:pointer;font-weight:500;min-height:36px;display:flex;
       <div><div class="k">Bearing selection</div><div class="num" id="oB">–</div><div class="v" id="oBv"></div></div>
     </div>
     <div id="status">Calculating…</div>
+    <ul class="warn" id="warns"></ul>
     <div class="why" id="why"></div>
   </div>
 </div></section>
@@ -242,14 +248,14 @@ details.tri summary{cursor:pointer;color:var(--acc);font-size:14px;min-height:32
   <div class="meth">
     <div>
       <h3>1. Rotor model and material</h3>
-      <p>The shaft is a uniform Timoshenko beam (finite elements, deflection and slope at each node) with consistent mass and rotary inertia. Default material is SS 420 (EN 1.4021 / X20Cr13) +QT700: E = 200 GPa, G = 76 GPa, density 7750 kg/m³, R<sub>m</sub> ≥ 700 MPa, R<sub>p0.2</sub> ≥ 500 MPa (EN 10088-3 minimums). +QT800 and annealed are also available. The rotor core adds its entered mass and its inertia but no stiffness, which is conservative. Its outside diameter is worked out from the mass and stack length (lamination density 7650 kg/m³). The stator is carried by the frame, so it puts no load on the shaft or bearings. The coupling or pulley is a lumped mass at the middle of the shaft extension. Each bearing is a radial spring: Palmgren contact stiffness at its operating load, in series with the housing (end-shield) stiffness.</p>
+      <p>The shaft is a uniform Timoshenko beam (finite elements, deflection and slope at each node) with consistent mass and rotary inertia. Three shaft materials can be chosen, all at specification minimum strength: SS 420 (EN 1.4021 / X20Cr13) +QT700: E = 200 GPa, G = 76 GPa, 7750 kg/m³, R<sub>m</sub> 700 MPa, R<sub>p0.2</sub> 500 MPa (EN 10088-3). Aluminium 7075-T6 bar: E = 71.7 GPa, G = 26.9 GPa, 2810 kg/m³, R<sub>m</sub> 530 MPa, R<sub>p0.2</sub> 455 MPa up to Ø100 mm (515 / 440 MPa above, ASTM B211M). Mild steel IS 2062 E250 (Fe 410): E = 200 GPa, G = 76.9 GPa, 7850 kg/m³, R<sub>m</sub> 410 MPa, yield 250 MPa below Ø20 mm, 240 MPa for 20–40 mm and 230 MPa above. The rotor core adds its entered mass and its inertia but no stiffness, which is conservative. Its outside diameter is worked out from the mass and stack length (lamination density 7650 kg/m³). The stator is carried by the frame, so it puts no load on the shaft or bearings. The coupling or pulley is a lumped mass at the middle of the shaft extension. Each bearing is a radial spring: Palmgren contact stiffness at its operating load, in series with the housing (end-shield) stiffness.</p>
       <p>Unbalanced magnetic pull acts as a negative spring over the core: <span class="eq">k<sub>m</sub> = k<sub>red</sub> · π D<sub>r</sub> L<sub>s</sub> (B<sub>pk</sub>²/2) / (2 μ<sub>0</sub> g)</span>. It lowers the critical speed and amplifies deflection.</p>
       <h3>2. Loads</h3>
-      <p>The model combines four load cases as a sum of magnitudes (worst phase): gravity, drive radial load at the shaft-end midpoint, magnetic pull from the initial eccentricity, and residual unbalance <span class="eq">F = m · G · ω</span> (ISO 21940-11 balance grade). Unbalance is multiplied by <span class="eq">1 / (1 − (n/n<sub>c1</sub>)²)</span>. When torque is not given, it is estimated from rotor volume (torque per rotor volume, about 20 kN·m/m³ for totally enclosed induction motors).</p>
+      <p>The model combines four load cases as a sum of magnitudes (worst phase): gravity, the load on the coupling (a radial force at the middle of the drive-end extension, either entered or estimated from the drive type and torque), magnetic pull from the initial eccentricity, and residual unbalance <span class="eq">F = m · G · ω</span> (ISO 21940-11 balance grade). Unbalance is multiplied by <span class="eq">1 / (1 − (n/n<sub>c1</sub>)²)</span>. When torque is not given, it is estimated from rotor volume (torque per rotor volume, about 20 kN·m/m³ for totally enclosed induction motors).</p>
       <h3>3. Critical speed</h3>
       <p>A variable-speed motor can dwell anywhere from 0 to n<sub>max</sub>, so the first bending critical must sit above the whole range: <span class="eq">n<sub>c1</sub> ≥ (1 + SM) · n<sub>max</sub></span>. API 541 asks for at least 15 % separation, and the default here is 20 %. Gyroscopic stiffening is ignored, which is conservative for forward whirl.</p>
       <h3>4. Shaft checks</h3>
-      <p>Rotor deflection over the core ≤ 10 % of the air gap. Slope at each bearing ≤ its permissible misalignment (default 3.4′ for ball bearings and 3′ for cylindrical roller bearings, inside SKF's 2–10′ and up to 4′ ranges). Fatigue uses DE-Goodman with Marin surface and size factors: <span class="eq">1/n = 16/(πd³) · (2K<sub>f</sub>M<sub>a</sub>/S<sub>e</sub> + √3 K<sub>fs</sub>T<sub>m</sub>/S<sub>ut</sub>)</span>, plus a von Mises yield check.</p>
+      <p>Rotor deflection over the core ≤ 10 % of the air gap. Slope at each bearing ≤ its permissible misalignment (default 3.4′ for ball bearings and 3′ for cylindrical roller bearings, inside SKF's 2–10′ and up to 4′ ranges). Fatigue uses DE-Goodman with Marin surface and size factors: <span class="eq">1/n = 16/(πd³) · (2K<sub>f</sub>M<sub>a</sub>/S<sub>e</sub> + √3 K<sub>fs</sub>T<sub>m</sub>/S<sub>ut</sub>)</span>, plus a von Mises yield check. For the steels <span class="eq">S′<sub>e</sub> = 0.5 R<sub>m</sub></span>. Aluminium has no endurance limit, so 7075-T6 uses its fatigue strength of 159 MPa at 5×10⁸ cycles (typical rotating-beam value) with the same Marin factors, and its notch sensitivity is taken as 1 (K<sub>f</sub> = K<sub>t</sub>).</p>
     </div>
     <div>
       <h3>5. Bearing rating (ISO 281, SKF)</h3>
@@ -266,11 +272,11 @@ details.tri summary{cursor:pointer;color:var(--acc);font-size:14px;min-height:32
     </div>
   </div>
   <details class="tri"><summary>SKF catalogue data used by the tool</summary><div class="scroll"><table id="cat"></table></div></details>
-  <p class="src">Page version 2026-12-17.4. Sources: SKF product tables for single row deep groove ball and cylindrical roller bearings (<a href="https://www.skf.com/group/products/rolling-bearings/ball-bearings/deep-groove-ball-bearings">skf.com</a>); SKF capped-bearing speed ratings; ISO 281 rating life; ISO 21940-11 balance grades; API 541 separation margin; SKF wave-spring preload guidance for electric motors; Shigley's shaft design (DE-Goodman, Marin factors); Palmgren rolling-bearing stiffness.</p>
+  <p class="src">Page version 2026-12-17.5. Sources: SKF product tables for single row deep groove ball and cylindrical roller bearings (<a href="https://www.skf.com/group/products/rolling-bearings/ball-bearings/deep-groove-ball-bearings">skf.com</a>); SKF capped-bearing speed ratings; ISO 281 rating life; ISO 21940-11 balance grades; API 541 separation margin; SKF wave-spring preload guidance for electric motors; Shigley's shaft design (DE-Goodman, Marin factors); Palmgren rolling-bearing stiffness; EN 10088-3 (SS 420), ASTM B211M and ASM data (aluminium 7075-T6), IS 2062 (mild steel E250).</p>
 </div></section>
 
-<script src="engine.js?v=2026-12-17.4"></script>
-<script src="report.js?v=2026-12-17.4"></script>
+<script src="engine.js?v=2026-12-17.5"></script>
+<script src="report.js?v=2026-12-17.5"></script>
 <script>
 {
 const $ = id => document.getElementById(id);
@@ -287,9 +293,9 @@ const GROUPS = [
   ['gap', 'Air gap (radial)', 'mm'],
   ['vertical', 'Shaft orientation', '', [['false', 'Horizontal'], ['true', 'Vertical']]]]],
  ['Drive and loads', [
-  ['drive', 'Drive type', '', [['coupling', 'Flexible coupling'], ['vbelt', 'V-belt'], ['tbelt', 'Toothed belt'], ['gear', 'Spur gear'], ['none', 'None (integrated)'], ['custom', 'Custom radial load']]],
+  ['drive', 'Drive type (estimates the coupling load when that is blank)', '', [['coupling', 'Flexible coupling'], ['vbelt', 'V-belt'], ['tbelt', 'Toothed belt'], ['gear', 'Spur gear'], ['none', 'None (integrated)']]],
   ['T', 'Rated torque', 'N·m'], ['TRV', 'Torque per rotor volume', 'kN·m/m³'], ['Dp', 'Coupling / pulley / gear pitch diameter', 'mm'],
-  ['Fcustom', 'Custom radial load at shaft end', 'N'], ['mAtt', 'Mass on shaft end (coupling, pulley)', 'kg'],
+  ['mAtt', 'Mass on shaft end (coupling, pulley)', 'kg'],
   ['Fax', 'External axial load', 'N'], ['G', 'Balance grade G', 'mm/s']]],
  ['Magnetic pull', [
   ['ump', 'Include unbalanced magnetic pull', 'chk'], ['Bpk', 'Peak air-gap flux density', 'T'], ['ecc', 'Initial eccentricity', '% gap'], ['kred', 'Reduction factor (parallel paths)', '']]],
@@ -302,7 +308,6 @@ const GROUPS = [
  ['Limits and search', [
   ['SM', 'Critical speed separation margin', '%'], ['airFrac', 'Max rotor deflection', '% gap'], ['slopeBall', 'Ball bearing misalignment limit', 'arcmin'],
   ['slopeRoller', 'Roller bearing misalignment limit', 'arcmin'],
-  ['mat', 'Shaft material', '', [['SS420QT700', 'SS 420 (1.4021) +QT700'], ['SS420QT800', 'SS 420 (1.4021) +QT800'], ['SS420A', 'SS 420 annealed'], ['C45', 'C45 normalised'], ['42CrMo4', '42CrMo4 Q&T'], ['34CrNiMo6', '34CrNiMo6 Q&T']]],
   ['SFt', 'Minimum shaft safety factor', ''], ['Kf', 'Fatigue notch factor, bending', ''], ['Kfs', 'Fatigue notch factor, torsion', ''],
   ['nMax', 'Most bearings to try', ''], ['core', 'Intermediate bearings in core zone', '', [['auto', 'Only if needed'], ['never', 'Never'], ['always', 'Always allowed']]]]]
 ];
@@ -313,6 +318,11 @@ $('adv').innerHTML = GROUPS.map(([g, fs]) => '<h4>' + g + '</h4>' + fs.map(([id,
   return `<label class="fl" for="a_${id}"><span>${lab}${unit ? ' <small>' + unit + '</small>' : ''}</span><input id="a_${id}" type="number" step="any" inputmode="decimal"></label>`;
 }).join('')).join('');
 const IDS = GROUPS.flatMap(g => g[1].map(f => f[0]));
+$('mat').innerHTML = Object.entries(E.MATS).map(([k, m]) => `<option value="${k}">${m.name}</option>`).join('');
+const matShort = k => E.MATS[E.matKey(k)].short;
+function estFc() {   // coupling-load estimate shown while the field is blank
+  try { const o = readInputs(); delete o.Fc; if (!(o.d > 0 && o.L > 0 && o.N > 0)) return; $('Fc').placeholder = 'est. ' + fmt(E.makeModel(o).FextEst); } catch (e) {}
+}
 
 function setAutos(reset) {
   const d = +$('d').value || 40, L = +$('L').value || 480, N = +$('N').value || 3000;
@@ -327,10 +337,12 @@ function setAutos(reset) {
     el.placeholder = v == null ? 'auto' : String(v);
     if (reset) el.value = '';
   }
+  estFc();
 }
 function readInputs() {
-  const o = { d: +$('d').value, L: +$('L').value, N: +$('N').value };
+  const o = { d: +$('d').value, L: +$('L').value, N: +$('N').value, mat: $('mat').value };
   if ($('mr').value !== '') o.mr = +$('mr').value;
+  if ($('Fc').value !== '') o.Fc = +$('Fc').value;
   for (const id of IDS) {
     const el = $('a_' + id);
     if (CHK[id]) o[id] = el.checked;
@@ -343,8 +355,16 @@ function save() { try { localStorage.setItem('bsel-v2', JSON.stringify(readInput
 function applyInputs(o) {
   for (const k of ['d', 'L', 'N']) if (o[k]) $(k).value = o[k];
   $('mr').value = o.mr != null ? o.mr : '';
+  $('mat').value = E.matKey(o.mat);
+  $('Fc').value = o.Fc != null ? o.Fc : o.drive === 'custom' && o.Fcustom != null ? o.Fcustom : '';   // older saves kept a custom load under Assumptions
   setAutos(true);
-  for (const id of IDS) { if (!(id in o)) continue; const el = $('a_' + id); if (CHK[id]) el.checked = !!o[id]; else el.value = String(o[id]); }
+  for (const id of IDS) {
+    if (!(id in o)) continue; const el = $('a_' + id);
+    if (CHK[id]) el.checked = !!o[id];
+    else if (SEL[id]) { if ([...el.options].some(op => op.value === String(o[id]))) el.value = String(o[id]); }
+    else el.value = String(o[id]);
+  }
+  estFc();
 }
 function load() {
   try { const o = JSON.parse(localStorage.getItem('bsel-v2') || 'null'); if (!o) return false; applyInputs(o); return true; } catch (e) { return false; }
@@ -352,10 +372,10 @@ function load() {
 
 /* ---------- worker ---------- */
 let worker = null, busy = false, last = null;
-try { worker = new Worker('engine.js?v=2026-12-17.4'); } catch (e) { worker = null; }
+try { worker = new Worker('engine.js?v=2026-12-17.5'); } catch (e) { worker = null; }
 function calc() {
   const inp = readInputs();
-  const bad = !(inp.d >= 0.01 && inp.d <= 110) ? 'Diameter must be 0.01–110 mm.' : !(inp.L >= 10 && inp.L <= 3000) ? 'Length must be 10–3000 mm.' : inp.mr != null && !(inp.mr >= 0) ? 'Core mass must be zero or more.' : !(inp.N >= 100 && inp.N <= 9000) ? 'Speed must be 100–9000 r/min.' : '';
+  const bad = !(inp.d >= 0.01 && inp.d <= 110) ? 'Diameter must be 0.01–110 mm.' : !(inp.L >= 10 && inp.L <= 3000) ? 'Length must be 10–3000 mm.' : inp.mr != null && !(inp.mr >= 0) ? 'Core mass must be zero or more.' : !(inp.N >= 100 && inp.N <= 9000) ? 'Speed must be 100–9000 r/min.' : inp.Fc != null && !(inp.Fc >= 0 && inp.Fc <= 1e6) ? 'Load on coupling must be 0–1,000,000 N.' : '';
   if (bad) { $('prog').textContent = bad; return; }
   if (busy) return;
   busy = true; $('go').disabled = true; $('prog').textContent = 'Building model…'; save();
@@ -382,6 +402,7 @@ const SECS = ['checks', 'bearings', 'loads', 'dynamics', 'search'];
 function render(inp, R) {
   const r = R.result, m = R.model;
   $('prog').textContent = `Done in ${fmt(R.ms / 1000, 1)} s · ${fmt(R.perN.reduce((s, p) => s + p.evals, 0))} layouts analysed`;
+  $('warns').innerHTML = (R.warnings || []).map(w => `<li>${esc(w.t)}</li>`).join('');
   SECS.forEach(id => { $(id).style.display = R.geomIssue || R.boreIssue ? 'none' : ''; });
   if (R.boreIssue) {
     ['oN', 'oP', 'oB'].forEach(id => { $(id).textContent = '–'; }); ['oNv', 'oPv', 'oBv'].forEach(id => { $(id).textContent = ''; });
@@ -452,8 +473,8 @@ function renderChecks(m, r) {
   }).join('');
   const D = [
     ['Rotor core mass', fmt(m.mr, 1) + ' kg' + (m.mrGiven ? ' (entered)' : ' (estimated)')], ['Core outside diameter', fmt(m.Dr) + ' mm' + (m.mrGiven && !m.DrGiven ? ' (from mass)' : '')],
-    ['Shaft material', m.mat.name], ['Rated torque', fmt(m.T) + ' N·m'], ['Power at max speed', fmt(m.Ppow, 1) + ' kW'],
-    ['Drive radial load', fmt(m.Fext) + ' N'], ['Residual unbalance force', fmt(m.Fub + m.FubA) + ' N × ' + fmt(r.DAF, 2)],
+    ['Shaft material', m.mat.name], ['Shaft strength', `tensile ${fmt(m.mat.Sut / 1e6)} / yield ${fmt(m.mat.Sy / 1e6)} MPa`], ['Rated torque', fmt(m.T) + ' N·m'], ['Power at max speed', fmt(m.Ppow, 1) + ' kW'],
+    ['Load on coupling', fmt(m.Fext) + ' N' + (m.FcGiven ? ' (entered)' : ' (estimated)')], ['Residual unbalance force', fmt(m.Fub + m.FubA) + ' N × ' + fmt(r.DAF, 2)],
     ['Air gap', fmt(m.gapmm, 2) + ' mm'], ['Magnetic pull stiffness', '−' + fmt(m.km / 1e6, 1) + ' N/µm'],
     ['Critical speed without magnetic pull', fmt(r.Nc1noUMP) + ' r/min'], ['Bearing seat bore', m.bore + ' mm'], ['System L10h', fmt(r.Lsys) + ' h']
   ];
@@ -682,12 +703,13 @@ function catTable() {
 /* ---------- events ---------- */
 $('frm').addEventListener('submit', e => { e.preventDefault(); calc(); });
 for (const k of ['d', 'L', 'N']) $(k).addEventListener('change', () => setAutos(false));
+$('frm').addEventListener('input', e => { if (e.target.id !== 'Fc') estFc(); });
 $('reset').addEventListener('click', () => { setAutos(true); calc(); });
-document.querySelectorAll('[data-ex]').forEach(b => b.addEventListener('click', () => { const [d, L, N, mr] = b.dataset.ex.split(','); $('d').value = d; $('L').value = L; $('N').value = N; $('mr').value = mr; setAutos(true); calc(); }));
+document.querySelectorAll('[data-ex]').forEach(b => b.addEventListener('click', () => { const [d, L, N, mr] = b.dataset.ex.split(','); $('d').value = d; $('L').value = L; $('N').value = N; $('mr').value = mr; $('Fc').value = ''; setAutos(true); calc(); }));
 $('copy').addEventListener('click', () => {
   if (!last || !last.r.result) return;
   const r = last.r.result, i = last.inp;
-  const txt = `Shaft ${i.d} mm × ${i.L} mm, 0–${i.N} r/min\nBearings: ${r.n}${r.feasible ? '' : ' (not all checks pass)'}\n` + r.bearings.map((b, k) => `${posName(k, r.n)} at ${fmt(b.x)} mm: ${b.chosen ? b.chosen.full : 'none'} (${ROLE[b.role]}), Fr ${fmt(b.R)} N, L10h ${b.chosen ? fmt(b.chosen.L10h) : '–'} h`).join('\n') + `\n${r.arrangement}${r.Fpre ? ', wave spring ' + fmt(r.Fpre) + ' N' : ''}\nFirst critical speed ${fmt(r.Nc1)} r/min (required ≥ ${fmt(last.r.model.Nreq)})\nRotor deflection ${fmt(r.yCore, 1)} µm (limit ${fmt(last.r.model.yAllow)} µm), shaft SF ${fmt(Math.min(r.SFmin, r.SYmin), 1)}, system L10h ${fmt(r.Lsys)} h`;
+  const txt = `Shaft ${i.d} mm × ${i.L} mm, 0–${i.N} r/min, ${last.r.model.mat.name}, load on coupling ${fmt(last.r.model.Fext)} N${last.r.model.FcGiven ? '' : ' (estimated)'}\nBearings: ${r.n}${r.feasible ? '' : ' (not all checks pass)'}\n` + r.bearings.map((b, k) => `${posName(k, r.n)} at ${fmt(b.x)} mm: ${b.chosen ? b.chosen.full : 'none'} (${ROLE[b.role]}), Fr ${fmt(b.R)} N, L10h ${b.chosen ? fmt(b.chosen.L10h) : '–'} h`).join('\n') + `\n${r.arrangement}${r.Fpre ? ', wave spring ' + fmt(r.Fpre) + ' N' : ''}\nFirst critical speed ${fmt(r.Nc1)} r/min (required ≥ ${fmt(last.r.model.Nreq)})\nRotor deflection ${fmt(r.yCore, 1)} µm (limit ${fmt(last.r.model.yAllow)} µm), shaft SF ${fmt(Math.min(r.SFmin, r.SYmin), 1)}, system L10h ${fmt(r.Lsys)} h`;
   navigator.clipboard.writeText(txt).then(() => { $('copy').textContent = 'Copied'; setTimeout(() => $('copy').textContent = 'Copy result summary', 1500); }, () => { $('prog').textContent = 'Copy was blocked by the browser.'; });
 });
 let rt = null;
@@ -741,7 +763,7 @@ $('hist').addEventListener('click', ev => {
 $('hclear').addEventListener('click', () => { H.clear(); curId = null; renderHist(); });
 $('pdf').addEventListener('click', ev => { if (!last || !last.r.result) return; const e = H.list().find(x => String(x.id) === String(curId)) || { id: 0, t: new Date().toISOString(), inp: last.inp, R: last.r }; pdfFor(e, ev.currentTarget); });
 renderHist();
-function describe(i) { return `Ø${fmt(i.d, i.d % 1 ? 1 : 0)} × ${fmt(i.L, i.L % 1 ? 1 : 0)} mm · ${fmt(i.N)} r/min · ${i.mr != null ? fmt(i.mr, 1) + ' kg core' : 'core estimated'}`; }
+function describe(i) { return `Ø${fmt(i.d, i.d % 1 ? 1 : 0)} × ${fmt(i.L, i.L % 1 ? 1 : 0)} mm · ${fmt(i.N)} r/min · ${i.mr != null ? fmt(i.mr, 1) + ' kg core' : 'core estimated'} · ${matShort(i.mat)} · ${i.Fc != null ? fmt(i.Fc) + ' N on coupling' : 'coupling load estimated'}`; }
 function fileName(e) { return `bearing-selection-d${e.inp.d}-L${e.inp.L}-${e.inp.N}rpm-${BR.stamp(e.t)}.pdf`.replace(/[^A-Za-z0-9._-]/g, '-'); }
 catTable();
 if (!load()) setAutos(true);

@@ -22,3 +22,5 @@ Each page keeps the last three results in the browser (localStorage), with butto
 Verify final selections with SKF Bearing Select and a detailed rotordynamic analysis before release.
 
 Caching: each release bumps the `app-version` meta tag and the `?v=` query on `engine.js` and `report.js`. Open pages check for a newer version every five minutes and show a reload banner.
+
+Inputs on both pages include the shaft material (SS 420 +QT700, aluminium 7075-T6 or mild steel IS 2062 E250, at specification minimum strength) and the radial load on the coupling, in N. If the coupling load is left blank, it is estimated from the drive type and torque.

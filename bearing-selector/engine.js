@@ -83,14 +83,35 @@ const EY = {
 };
 const A1 = { 90: 1, 95: 0.64, 96: 0.55, 97: 0.47, 98: 0.37, 99: 0.25 };   // ISO 281 reliability factor
 // Shaft materials: minimum strengths (EN 10088-3 for 1.4021 / AISI 420), E, G, density
+// Shaft materials. Strengths are specification minimums; `byD` grades them by bar diameter [up to mm, Rm, Rp0.2].
+// Steels use S'e = 0.5 Rm. Aluminium has no endurance limit: Sf is its fatigue strength at Nf cycles, and notch sensitivity is taken as 1.
 const MATS = {
-  SS420QT700: { name: 'SS 420 (EN 1.4021) +QT700', Sut: 700e6, Sy: 500e6, E: 200e9, G: 76e9, rho: 7750 },
-  SS420QT800: { name: 'SS 420 (EN 1.4021) +QT800', Sut: 800e6, Sy: 600e6, E: 200e9, G: 76e9, rho: 7750 },
-  SS420A: { name: 'SS 420 annealed', Sut: 586e6, Sy: 310e6, E: 200e9, G: 76e9, rho: 7750 },
-  C45: { name: 'C45 normalised', Sut: 620e6, Sy: 340e6, E: 210e9, G: 81e9, rho: 7850 },
-  '42CrMo4': { name: '42CrMo4 quenched & tempered', Sut: 900e6, Sy: 650e6, E: 210e9, G: 81e9, rho: 7850 },
-  '34CrNiMo6': { name: '34CrNiMo6 quenched & tempered', Sut: 1000e6, Sy: 800e6, E: 210e9, G: 81e9, rho: 7850 }
+  SS420: { name: 'SS 420 (EN 1.4021) +QT700', short: 'SS 420', E: 200e9, G: 76e9, rho: 7750, alpha: 10.5e-6,
+    byD: [[160, 700e6, 500e6]], basis: 'EN 10088-3 minimums, up to Ø160 mm' },
+  AL7075T6: { name: 'Aluminium 7075-T6', short: 'Al 7075-T6', E: 71.7e9, G: 26.9e9, rho: 2810, alpha: 23.4e-6, Sf: 159e6, Nf: 5e8, q1: true,
+    byD: [[100, 530e6, 455e6], [160, 515e6, 440e6], [200, 505e6, 425e6]], basis: 'ASTM B211M bar minimums; fatigue strength 159 MPa at 5×10⁸ cycles (typical, rotating beam)' },
+  MS: { name: 'Mild steel IS 2062 E250 (Fe 410)', short: 'Mild steel', E: 200e9, G: 76.9e9, rho: 7850, alpha: 12e-6,
+    byD: [[19.999, 410e6, 250e6], [40, 410e6, 240e6], [1e9, 410e6, 230e6]], basis: 'IS 2062 E250 minimums (yield 250 / 240 / 230 MPa below 20, 20–40, above 40 mm)' }
 };
+const MAT_ALIAS = { SS420QT700: 'SS420' };
+function matKey(k) { return MATS[k] ? k : MAT_ALIAS[k] || 'SS420'; }
+// plain (cloneable) material record for one bar diameter
+function matFor(k, dmm) {
+  const key = matKey(k), m = MATS[key], row = m.byD.find(r => dmm <= r[0]) || m.byD[m.byD.length - 1];
+  const o = { key, name: m.name, short: m.short, E: m.E, G: m.G, rho: m.rho, alpha: m.alpha, Sut: row[1], Sy: row[2], basis: m.basis, stock: dmm, q1: !!m.q1 };
+  if (m.Sf) { o.Sf = m.Sf; o.Nf = m.Nf; }
+  return o;
+}
+const SeBase = m => m.Sf || 0.5 * Math.min(m.Sut, 1400e6);   // rotating-beam fatigue strength before Marin factors
+function matNotes(M) {
+  const m = M.mat, out = [];
+  if (m.Sf) {
+    const h = m.Nf / (60 * M.N);
+    out.push({ row: null, t: `${m.short} has no fatigue endurance limit. Shaft safety factors use its fatigue strength of ${Math.round(m.Sf / 1e6)} MPa at 5×10⁸ cycles, which the shaft reaches after about ${h >= 100 ? Math.round(h / 10) * 10 : Math.round(h)} h at ${M.N} r/min${h < M.inp.life ? `, before the ${M.inp.life} h bearing life target. For long duty, raise the minimum shaft safety factor or use a steel shaft` : ''}.` });
+    out.push({ row: null, t: `Bearing seats on an aluminium shaft wear and fret, and aluminium expands about twice as much as bearing steel with temperature, so the seat fit changes as the motor warms up. Check the fits over the operating temperature range, or fit hardened steel sleeves at the seats.` });
+  }
+  return out;
+}
 
 function interp(xs, ys, x) {
   if (x <= xs[0]) return ys[0];
@@ -115,10 +136,10 @@ function defaults(dmm, Lmm, N) {
   return {
     d: dmm, L: Lmm, N, E, cNDE: cN, cEW: Math.round(cEW), Ls: Math.round(Ls), Dr: Math.round(3.4 * dmm),
     xr: Math.round((E + (Lmm - cN)) / 2), mr: null, mAtt: null, T: null, TRV: 20,
-    drive: 'coupling', Dp: Math.round(3.5 * dmm), Fcustom: 0, Fax: 0, vertical: false,
+    drive: 'coupling', Fc: null, Dp: Math.round(3.5 * dmm), Fcustom: 0, Fax: 0, vertical: false,
     G: 2.5, ump: true, Bpk: 0.8, ecc: 10, kred: 0.3, gap: null,
     life: 50000, rel: 90, SM: 20, seal: '2Z', clr: 'C3', nu: 30, kpre: 0.005, kpreMax: 0.02,
-    kh: Math.round(200 * dmm / 40), mat: 'SS420QT700', Kf: 1.6, Kfs: 1.4, SFt: 2.0, slopeBall: 3.4, slopeRoller: 3.0,
+    kh: Math.round(200 * dmm / 40), mat: 'SS420', Kf: 1.6, Kfs: 1.4, SFt: 2.0, slopeBall: 3.4, slopeRoller: 3.0,
     airFrac: 10, s0min: 1.5, nMax: 5, core: 'auto', same: false
   };
 }
@@ -151,18 +172,20 @@ function makeModel(inpRaw) {
     vbelt: [2.5, 'V-belt: belt pull ≈ 2.5 × tangential force'], tbelt: [1.3, 'Toothed belt: pull ≈ 1.3 × tangential force'],
     gear: [1 / Math.cos(20 * PI / 180), 'Spur gear (20°): radial resultant = Ft / cos 20°'], none: [0, 'No external radial load'],
     custom: [0, 'User-defined radial load'] }[inp.drive] || [0.1, ''];
-  const Fext = inp.drive === 'custom' ? inp.Fcustom : drive[0] * Ft;
+  const FextEst = inp.drive === 'custom' ? inp.Fcustom : drive[0] * Ft;
+  const FcGiven = inp.Fc != null && isFinite(inp.Fc);
+  const Fext = FcGiven ? Math.max(0, inp.Fc) : FextEst;
   const gapmm = inp.gap != null ? inp.gap : 0.2 + 2 * Math.sqrt(Dr * (xs2 - xs1));
   const gap = gapmm * mm;
   const km = inp.ump && mr > 0 ? inp.kred * PI * Dr * (xs2 - xs1) * (inp.Bpk ** 2 / 2) / (2 * MU0 * gap) : 0;
   const Fump0 = km * (inp.ecc / 100) * gap;
   const eG = inp.G / 1000 / Math.max(w, 1e-9);           // permissible residual specific unbalance (m)
   const Fub = mr * eG * w * w, FubA = mAtt * eG * w * w;
-  const mat = MATS[inp.mat] || MATS.SS420QT700;
+  const mat = matFor(inp.mat, inp.stockD || inp.d);
   const Wtot = (mat.rho * PI / 4 * d * d * L + mr + mAtt) * g0;
   return {
     inp, d, L, N, w, bore, B, Dref, E, Ls: xs2 - xs1, Dr, xr, xs1, xs2, xmin, xmax, kLo, kHi, sh,
-    mr, mrEst, mrGiven, DrGiven, mAtt, T, Test, Ft, Fext, driveNote: drive[1], gap, gapmm, km, Fump0, Fub, FubA, eG,
+    mr, mrEst, mrGiven, DrGiven, mAtt, T, Test, Ft, Fext, FextEst, FcGiven, driveNote: FcGiven ? 'entered load on coupling' : drive[1], gap, gapmm, km, Fump0, Fub, FubA, eG,
     Ehs: mat.E, Gs: mat.G, rho: mat.rho, kh: inp.kh * 1e6, mat, Wtot, notes,
     xload: E / 2, Nreq: N * (1 + inp.SM / 100), yAllow: inp.airFrac / 100 * gap,
     sMin: Math.max(B + 2 * mm, Math.min(Math.max(1.5 * Dref, 2 * d), 0.3 * L))
@@ -460,7 +483,7 @@ function evaluate(M, posIn, opt) {
   const MG = nodeMoments(F, F.uG, 'qG'), MX = nodeMoments(F, F.uX, null), MU = nodeMoments(F, F.uU, 'qU'), MB = nodeMoments(F, F.uB, 'qB');
   const Sut = M.mat.Sut, Sy = M.mat.Sy;
   const ka = 4.51 * Math.pow(Sut / 1e6, -0.265);
-  const SeAt = dmm => ka * (dmm <= 51 ? 1.24 * Math.pow(dmm, -0.107) : 1.51 * Math.pow(dmm, -0.157)) * 0.5 * Math.min(Sut, 1400e6);
+  const SeAt = dmm => ka * (dmm <= 51 ? 1.24 * Math.pow(dmm, -0.107) : 1.51 * Math.pow(dmm, -0.157)) * SeBase(M.mat);
   let SFmin = 1e9, SFx = 0, SYmin = 1e9, Mmax = 0;
   const Mtot = new Float64Array(F.nn), node = [];
   for (let i = 0; i < F.nn; i++) {
@@ -645,7 +668,7 @@ function speedLimits(M) {   // largest bore in each series whose allowable speed
 function run(inp, cb) {
   const t0 = Date.now();
   const M = makeModel(inp);
-  const out = { model: summariseModel(M), perN: [], warnings: [] };
+  const out = { model: summariseModel(M), perN: [], warnings: matNotes(M) };
   if (M.inp.d < BORES[0]) {   // nothing in the catalogue tables fits a seat this small
     out.boreIssue = { d: M.inp.d, min: BORES[0] }; out.ms = Date.now() - t0; return out;
   }
@@ -723,7 +746,7 @@ function run(inp, cb) {
 function summariseModel(M) {
   return { inp: M.inp, bore: M.bore, E: M.E * 1e3, Ls: M.Ls * 1e3, Dr: M.Dr * 1e3, xs1: M.xs1 * 1e3, xs2: M.xs2 * 1e3,
     xmin: M.xmin * 1e3, xmax: M.xmax * 1e3, kLo: M.kLo * 1e3, kHi: M.kHi * 1e3, mr: M.mr, mrEst: M.mrEst, mrGiven: M.mrGiven, DrGiven: M.DrGiven, mAtt: M.mAtt, Emod: M.Ehs, rho: M.rho,
-    T: M.T, Test: M.Test, Ft: M.Ft, Fext: M.Fext, driveNote: M.driveNote, gapmm: M.gapmm, km: M.km, Fump0: M.Fump0,
+    T: M.T, Test: M.Test, Ft: M.Ft, Fext: M.Fext, FextEst: M.FextEst, FcGiven: M.FcGiven, driveNote: M.driveNote, gapmm: M.gapmm, km: M.km, Fump0: M.Fump0,
     Fub: M.Fub, FubA: M.FubA, Nreq: M.Nreq, yAllow: M.yAllow * 1e6, Wtot: M.Wtot, sMin: M.sMin * 1e3, kh: M.kh,
     xload: M.xload * 1e3, mat: M.mat, L: M.L * 1e3, d: M.d * 1e3, N: M.N, Ppow: M.T * M.w / 1000 };
 }
@@ -772,7 +795,7 @@ function fixedCheck(M, pos, kb, picks) {
   if (M.xs2 > M.xs1 && yCore > M.yAllow) fails.push({ k: 'defl' });
   const MG = nodeMoments(F, F.uG, 'qG'), MX = nodeMoments(F, F.uX, null), MU = nodeMoments(F, F.uU, 'qU'), MB = nodeMoments(F, F.uB, 'qB');
   const Sut = M.mat.Sut, Sy = M.mat.Sy, ka = 4.51 * Math.pow(Sut / 1e6, -0.265);
-  const SeAt = dmm => ka * (dmm <= 51 ? 1.24 * Math.pow(dmm, -0.107) : 1.51 * Math.pow(dmm, -0.157)) * 0.5 * Math.min(Sut, 1400e6);
+  const SeAt = dmm => ka * (dmm <= 51 ? 1.24 * Math.pow(dmm, -0.107) : 1.51 * Math.pow(dmm, -0.157)) * SeBase(M.mat);
   let worst = null;
   for (let i = 0; i < F.nn; i++) {
     const x = F.x[i], Mi = MG[i] + MX[i] + MU[i] + DAF * MB[i];
@@ -855,7 +878,8 @@ function ktFit(tab, Dd, rd) {
   return Math.max(1, k0 + t * (k1 - k0));
 }
 // Neuber notch sensitivity (Kuhn–Hardrath constants for steel)
-function qNotch(rmm, Sut, tors) {
+function qNotch(rmm, Sut, tors, mat) {
+  if (mat && mat.q1) return 1;   // aluminium: full notch sensitivity, Kf = Kt (conservative)
   const S = Math.min(Sut / 6.894757e6, 240);
   const sa = tors ? 0.190 - 2.51e-3 * S + 1.35e-5 * S * S - 2.67e-8 * S ** 3 : 0.246 - 3.08e-3 * S + 1.51e-5 * S * S - 2.67e-8 * S ** 3;
   return 1 / (1 + Math.max(sa, 0.005) / Math.sqrt(Math.max(rmm, 0.05) / 25.4));
@@ -878,7 +902,7 @@ function makeSteppedModel(inpRaw) {
   const c0 = cores.length ? Math.min(...cores.map(g => g.x0)) : 0, c1 = cores.length ? Math.max(...cores.map(g => g.x1)) : 0;
   const seats = S.filter(g => g.role === 'seat');
   const raw = clean(inpRaw);
-  const pseudo = Object.assign({}, raw, { d: dCore, L: Lmm, E: E, Ls: c1 - c0, xr: (c0 + c1) / 2, cEW: 0, cNDE: 0 });
+  const pseudo = Object.assign({}, raw, { d: dCore, L: Lmm, E: E, Ls: c1 - c0, xr: (c0 + c1) / 2, cEW: 0, cNDE: 0, stockD: Math.max(...S.map(g => g.d)) });
   delete pseudo.segs;
   if (!cores.length) pseudo.mr = 0;
   if (raw.kh == null) pseudo.kh = Math.round(200 * (seats.length ? seats.reduce((a, g) => a + g.bore, 0) / seats.length : dCore) / 40);
@@ -906,7 +930,7 @@ function makeSteppedModel(inpRaw) {
       why = `shoulder Ø${fmtN(D)}/Ø${fmtN(d)}, r ${fmtN(r)}`;
     }
     for (const g of [a, b]) if (g.key && 2.14 > Kt) { Kt = 2.14; Ktt = Math.max(Ktt, 3.0); r = 0.02 * g.dm; d = Math.min(d, g.dm); why = 'keyseat'; }
-    const Kf = 1 + qNotch(r, Sut, false) * (Kt - 1), Kfs = 1 + qNotch(r, Sut, true) * (Ktt - 1);
+    const Kf = 1 + qNotch(r, Sut, false, M.mat) * (Kt - 1), Kfs = 1 + qNotch(r, Sut, true, M.mat) * (Ktt - 1);
     return { d: d * mm, Kt, Ktt, Kf, Kfs, why };
   };
   M.notes = [];
@@ -928,7 +952,7 @@ function seatWindow(M, g) {
 function runStepped(inp, cb) {
   const t0 = Date.now();
   const M = makeSteppedModel(inp);
-  const out = { stepped: true, model: summariseModel(M), perN: [], warnings: [], segs: M.segs.map(g => ({ row: g.row, role: g.role, d: g.d, L: g.L, r: g.r, key: g.key, x0: g.x0 * 1000, x1: g.x1 * 1000, bore: g.bore })) };
+  const out = { stepped: true, model: summariseModel(M), perN: [], warnings: matNotes(M), segs: M.segs.map(g => ({ row: g.row, role: g.role, d: g.d, L: g.L, r: g.r, key: g.key, x0: g.x0 * 1000, x1: g.x1 * 1000, bore: g.bore })) };
   // input checks that do not need analysis
   M.segs.forEach((g, i) => {
     if (g.role !== 'seat') return;
@@ -1013,7 +1037,7 @@ function runStepped(inp, cb) {
   return out;
 }
 
-const API = { runStepped, makeSteppedModel, ktFit, qNotch, KTB, ROLES, speedLimits, CAT, BORES, SEAL, EY, MATS, defaults, makeModel, evaluate, feModel, run, stdBore, rowAt, bearingK, checkBearing, optimiseN };
+const API = { matFor, matKey, SeBase, runStepped, makeSteppedModel, ktFit, qNotch, KTB, ROLES, speedLimits, CAT, BORES, SEAL, EY, MATS, defaults, makeModel, evaluate, feModel, run, stdBore, rowAt, bearingK, checkBearing, optimiseN };
 if (typeof module !== 'undefined' && module.exports) module.exports = API;
 root.BearingEngine = API;
 // Web Worker entry
