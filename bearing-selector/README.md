@@ -6,7 +6,7 @@ Inputs: shaft diameter, shaft length, maximum speed (0–9000 r/min) and rotor c
 
 How it works:
 - Finite element (Timoshenko beam) model of the shaft with rotor core mass, coupling mass, bearing and housing stiffness, and unbalanced magnetic pull.
-- Every trial layout is checked for first critical speed (with separation margin), rotor deflection against the air gap, bearing misalignment, shaft fatigue/yield (SS 420 by default) and ISO 281 bearing life, speed rating, static safety and minimum load from SKF catalogue data (60, 62, 63 series deep groove ball bearings; NU 2 and NU 3 ECP cylindrical roller bearings).
+- Every trial layout is checked for first critical speed (with separation margin), rotor deflection against the air gap, bearing misalignment, shaft fatigue/yield (SS 420 by default) and ISO 281 bearing life, speed rating, static safety and minimum load from SKF catalogue data (60, 62, 63 series deep groove ball bearings from 3 mm bore, including 623–629, 608 and 609; NU 2 and NU 3 ECP cylindrical roller bearings).
 - A grid plus pattern search moves the bearings back and forth to find the best layout; the smallest bearing count that passes every check is recommended.
 
 Pages:
@@ -20,3 +20,5 @@ Each page keeps the last three results in the browser (localStorage), with butto
 `engine.js` is the shared calculation engine (also runs in a Web Worker). Default shaft material: SS 420 (EN 1.4021) +QT700.
 
 Verify final selections with SKF Bearing Select and a detailed rotordynamic analysis before release.
+
+Caching: each release bumps the `app-version` meta tag and the `?v=` query on `engine.js` and `report.js`. Open pages check for a newer version every five minutes and show a reload banner.

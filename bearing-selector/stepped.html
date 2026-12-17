@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="app-version" content="2026-12-17.4">
 <title>Stepped shaft designer</title>
 <meta name="claude:search" content="An engineering design page for stepped electric motor shafts: enter each step of the shaft (drive-end coupling, bearing seats, rotor core seat, shoulders) with diameter, length, fillet radius and keyseat, plus speed and rotor core mass. It chooses how many bearings and which seats, selects SKF bearings, and checks critical speed, deflection, shoulder-fillet and keyseat fatigue strength and bearing life, with a shaft drawing and charts. Also called a shaft design calculator or stepped shaft analysis tool.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -27,6 +28,8 @@ button,input,select{font:inherit;color:inherit}
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
+<style>.upd{position:sticky;top:0;z-index:5;background:#ff6f59;color:#14110f;padding:10px max(5vw,16px);display:flex;gap:12px;align-items:center;flex-wrap:wrap;font-size:15px}.upd[hidden]{display:none}.upd button{min-height:40px;padding:0 14px;border:0;border-radius:8px;background:#14110f;color:#fff;font-weight:600;cursor:pointer}</style>
+<div class="upd" id="upd" hidden>A newer version of this page is available.<button type="button" id="updb">Reload now</button></div>
 <style>
 .top{background:var(--band);color:#fff;padding-block:22px 26px}
 .top h1{font-size:clamp(32px,4.4vw,50px)}
@@ -279,11 +282,11 @@ details.tri summary{cursor:pointer;color:var(--acc);font-size:14px;min-height:32
       <p>Fretting at press-fitted core and bearing seats, undercuts and grooves (circlip grooves need their own stress check), gyroscopic and damping effects, thermal growth and modified life (a<sub>SKF</sub>).</p>
     </div>
   </div>
-  <p class="src">Sources: SKF product tables for deep groove ball and cylindrical roller bearings; ISO 281; ISO 21940-11; API 541; Peterson's Stress Concentration Factors (shoulder fillet curve fits); Noda et al. and Tipton et al. on Peterson shoulder-fillet errors; Shigley's Mechanical Engineering Design (keyseat factors, Neuber notch sensitivity, DE-Goodman); EN 10088-3 for 1.4021.</p>
+  <p class="src">Page version 2026-12-17.4. Sources: SKF product tables for deep groove ball and cylindrical roller bearings; ISO 281; ISO 21940-11; API 541; Peterson's Stress Concentration Factors (shoulder fillet curve fits); Noda et al. and Tipton et al. on Peterson shoulder-fillet errors; Shigley's Mechanical Engineering Design (keyseat factors, Neuber notch sensitivity, DE-Goodman); EN 10088-3 for 1.4021.</p>
 </div></section>
 
-<script src="engine.js"></script>
-<script src="report.js"></script>
+<script src="engine.js?v=2026-12-17.4"></script>
+<script src="report.js?v=2026-12-17.4"></script>
 <script>
 {
 const $ = id => document.getElementById(id);
@@ -383,7 +386,7 @@ function load() {
 
 /* ---------- run ---------- */
 let worker = null, busy = false, last = null;
-try { worker = new Worker('engine.js'); } catch (e) { worker = null; }
+try { worker = new Worker('engine.js?v=2026-12-17.4'); } catch (e) { worker = null; }
 function calc() {
   const inp = readInputs();
   const bad = inp.segs.some(s => !(s.d > 0) || !(s.L > 0)) ? 'Every step needs a diameter and a length above zero.' : inp.segs.reduce((a, s) => a + s.L, 0) < 10 ? 'Total shaft length must be at least 10 mm.' : !(inp.N >= 100 && inp.N <= 9000) ? 'Speed must be 100–9000 r/min.' : inp.mr != null && !(inp.mr >= 0) ? 'Core mass must be zero or more.' : '';
@@ -730,6 +733,17 @@ calc();
 }
 </script>
 
+<script>
+{
+  const cur = document.querySelector('meta[name="app-version"]').content, b = document.getElementById('upd');
+  document.getElementById('updb').addEventListener('click', () => location.reload());
+  const check = () => fetch(location.pathname + '?check=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.text() : '').then(t => {
+    const m = t.match(/name="app-version" content="([^"]+)"/);
+    if (m && m[1] !== cur) b.hidden = false;
+  }).catch(() => {});
+  if (/github\.io$/.test(location.host)) { check(); setInterval(check, 5 * 60 * 1000); }
+}
+</script>
 <script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
 </body>
 </html>

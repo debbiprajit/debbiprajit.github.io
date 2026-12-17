@@ -11,6 +11,10 @@ const g0 = 9.81, MU0 = 4e-7 * Math.PI, PI = Math.PI;
    NU 2/3 ECP: SKF single row cylindrical roller bearings, product tables. */
 const CAT = {
   '62': { type: 'DGBB', kr: 0.025, f0: 14, name: '62 series DGBB (light)', rows: [
+    ['623',3,10,4,0.54,0.18,0.0075,130000,80000,0.0016,10],['624',4,13,5,0.936,0.29,0.012,110000,67000,0.0031,10],
+    ['625',5,16,5,1.14,0.38,0.016,95000,60000,0.005,10],['626',6,19,6,2.34,0.95,0.04,80000,50000,0.0084,10],
+    ['627',7,22,7,3.45,1.37,0.057,70000,45000,0.013,10],['628',8,24,8,3.9,1.66,0.071,63000,40000,0.017,10],
+    ['629',9,26,8,4.75,1.96,0.083,60000,38000,0.02,10],
     ['6200',10,30,9,5.4,2.36,0.1,56000,34000,0.032],['6201',12,32,10,7.28,3.1,0.132,50000,32000,0.037],
     ['6202',15,35,11,8.06,3.75,0.16,43000,28000,0.045],['6203',17,40,12,9.95,4.75,0.2,38000,24000,0.065],
     ['6204',20,47,14,13.5,6.55,0.28,32000,20000,0.11],['6205',25,52,15,14.8,7.8,0.335,28000,18000,0.13],
@@ -35,6 +39,7 @@ const CAT = {
     ['6318',90,190,43,151,108,3.8,7500,4800,4.9],['6319',95,200,45,159,118,4.15,7000,4500,5.65],
     ['6320',100,215,47,174,140,4.75,6700,4300,7.1]] },
   '60': { type: 'DGBB', kr: 0.025, f0: 15, name: '60 series DGBB (extra light)', rows: [
+    ['608',8,22,7,3.45,1.37,0.057,75000,48000,0.012,10],['609',9,24,7,3.9,1.66,0.071,70000,43000,0.014,10],
     ['6000',10,26,8,4.75,1.96,0.083,67000,40000,0.019],['6001',12,28,8,5.4,2.36,0.1,60000,38000,0.022],
     ['6002',15,32,9,5.85,2.85,0.12,50000,32000,0.03],['6003',17,35,10,6.37,3.25,0.137,45000,28000,0.039],
     ['6004',20,42,12,9.95,5,0.212,38000,24000,0.069],['6005',25,47,12,11.9,6.55,0.275,32000,20000,0.08],
@@ -67,7 +72,7 @@ const CAT = {
     ['NU 318 ECP',90,190,43,365,360,43,3800,4500,5.25],['NU 319 ECP',95,200,45,390,390,46.5,3600,4300,6.2],
     ['NU 320 ECP',100,215,47,450,440,51,3200,3800,7.45]] }
 };
-const BORES = [10,12,15,17,20,25,30,35,40,45,50,55,60,65,70,75,80,85,90,95,100];
+const BORES = [3,4,5,6,7,8,9,10,12,15,17,20,25,30,35,40,45,50,55,60,65,70,75,80,85,90,95,100];
 // Limiting-speed factor for capped DGBB relative to open (SKF tables: 2Z ≈ 0.78–0.82, 2RSH ≈ 0.47–0.51 of open)
 const SEAL = { open: { f: 1, sfx: '' }, '2Z': { f: 0.78, sfx: '-2Z' }, '2RSH': { f: 0.47, sfx: '-2RSH' } };
 // SKF DGBB calculation factors e, X, Y vs f0·Fa/C0
@@ -322,7 +327,7 @@ function checkBearing(M, series, row, Fr, Fa, theta, maxB) {
   const nLim = ball ? row[8] * SEAL[inp.seal].f : row[8];
   let P = Fr, X = 1, Y = 0, e = null;
   if (ball) {
-    const tb = EY[inp.clr] || EY.CN, r = S.f0 * Fa / C0;
+    const tb = EY[inp.clr] || EY.CN, r = (row[10] || S.f0) * Fa / C0;
     e = interp(EY.r, tb.e, r); const Yt = interp(EY.r, tb.Y, r);
     if (Fa > 0 && (Fr <= 0 || Fa / Fr > e)) { X = tb.X; Y = Yt; P = X * Fr + Y * Fa; }
   }
@@ -362,7 +367,7 @@ function selectArrangement(M, R, th, bores, maxBs) {
   bores = bores || R.map(() => M.bore); maxBs = maxBs || R.map(() => Infinity);
   const bore = bores[0];
   const FaExt = inp.Fax + (inp.vertical ? M.Wtot : 0);
-  const bOut = Math.min(bores[0], bores[n - 1]), kMin = inp.kpre * bOut * 1000, kMax = inp.kpreMax * Math.max(bores[0], bores[n - 1]) * 1000;
+  const bOut = Math.min(bores[0], bores[n - 1]), rOut = rowAt('62', bOut), kMin = Math.min(inp.kpre * bOut * 1000, rOut ? rOut[4] * 10 : Infinity), kMax = inp.kpreMax * Math.max(bores[0], bores[n - 1]) * 1000;
   const configs = [];
   const roleSets = [
     { name: 'A', roles: R.map((_, i) => i === 0 ? 'loc' : i === n - 1 ? 'spring' : 'float'), spring: true,
@@ -937,7 +942,7 @@ function runStepped(inp, cb) {
   });
   const seats = M.seats;
   const small = seats.filter(g => g.d < BORES[0]);
-  if (small.length) { out.seatIssue = `Bearing seat${small.length > 1 ? 's' : ''} at step ${small.map(g => g.row).join(', ')} ${small.length > 1 ? 'are' : 'is'} below Ø${BORES[0]} mm, the smallest bore in the SKF tables used here (6000, 6200, 6300). Make bearing seats at least Ø${BORES[0]} mm.`; out.ms = Date.now() - t0; return out; }
+  if (small.length) { out.seatIssue = `Bearing seat${small.length > 1 ? 's' : ''} at step ${small.map(g => g.row).join(', ')} ${small.length > 1 ? 'are' : 'is'} below Ø${BORES[0]} mm, the smallest bore in the SKF tables used here (SKF 623). Make bearing seats at least Ø${BORES[0]} mm.`; out.ms = Date.now() - t0; return out; }
   if (seats.length < 2) { out.seatIssue = 'Mark at least two steps as bearing seats.'; out.ms = Date.now() - t0; return out; }
   if (M.Ls > 0 && (!seats.some(g => g.x1 <= M.xs1 + 1e-9) || !seats.some(g => g.x0 >= M.xs2 - 1e-9))) {
     out.seatIssue = 'The rotor core needs at least one bearing seat on each side of it.'; out.ms = Date.now() - t0; return out;

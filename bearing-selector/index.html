@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="app-version" content="2026-12-17.4">
 <title>Motor shaft bearing selector</title>
 <meta name="claude:search" content="An engineering calculator for electric motor shafts: enter shaft diameter, length, maximum speed and rotor core mass, and it works out how many rolling bearings the shaft needs, where to place them and which SKF deep groove ball or cylindrical roller bearing to use. It runs a finite element rotordynamic model, checks critical speed, deflection, misalignment, shaft fatigue and ISO 281 bearing life, and shows the shaft drawing, charts and an iteration history. Also known as a bearing selection tool, shaft critical speed calculator or rotor bearing layout optimiser.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -27,6 +28,8 @@ button,input,select{font:inherit;color:inherit}
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
+<style>.upd{position:sticky;top:0;z-index:5;background:#ff6f59;color:#14110f;padding:10px max(5vw,16px);display:flex;gap:12px;align-items:center;flex-wrap:wrap;font-size:15px}.upd[hidden]{display:none}.upd button{min-height:40px;padding:0 14px;border:0;border-radius:8px;background:#14110f;color:#fff;font-weight:600;cursor:pointer}</style>
+<div class="upd" id="upd" hidden>A newer version of this page is available.<button type="button" id="updb">Reload now</button></div>
 
 <style>
 .top{background:var(--band);color:#fff;padding-block:22px 26px}
@@ -263,11 +266,11 @@ details.tri summary{cursor:pointer;color:var(--acc);font-size:14px;min-height:32
     </div>
   </div>
   <details class="tri"><summary>SKF catalogue data used by the tool</summary><div class="scroll"><table id="cat"></table></div></details>
-  <p class="src">Sources: SKF product tables for single row deep groove ball and cylindrical roller bearings (<a href="https://www.skf.com/group/products/rolling-bearings/ball-bearings/deep-groove-ball-bearings">skf.com</a>); SKF capped-bearing speed ratings; ISO 281 rating life; ISO 21940-11 balance grades; API 541 separation margin; SKF wave-spring preload guidance for electric motors; Shigley's shaft design (DE-Goodman, Marin factors); Palmgren rolling-bearing stiffness.</p>
+  <p class="src">Page version 2026-12-17.4. Sources: SKF product tables for single row deep groove ball and cylindrical roller bearings (<a href="https://www.skf.com/group/products/rolling-bearings/ball-bearings/deep-groove-ball-bearings">skf.com</a>); SKF capped-bearing speed ratings; ISO 281 rating life; ISO 21940-11 balance grades; API 541 separation margin; SKF wave-spring preload guidance for electric motors; Shigley's shaft design (DE-Goodman, Marin factors); Palmgren rolling-bearing stiffness.</p>
 </div></section>
 
-<script src="engine.js"></script>
-<script src="report.js"></script>
+<script src="engine.js?v=2026-12-17.4"></script>
+<script src="report.js?v=2026-12-17.4"></script>
 <script>
 {
 const $ = id => document.getElementById(id);
@@ -349,7 +352,7 @@ function load() {
 
 /* ---------- worker ---------- */
 let worker = null, busy = false, last = null;
-try { worker = new Worker('engine.js'); } catch (e) { worker = null; }
+try { worker = new Worker('engine.js?v=2026-12-17.4'); } catch (e) { worker = null; }
 function calc() {
   const inp = readInputs();
   const bad = !(inp.d >= 0.01 && inp.d <= 110) ? 'Diameter must be 0.01–110 mm.' : !(inp.L >= 10 && inp.L <= 3000) ? 'Length must be 10–3000 mm.' : inp.mr != null && !(inp.mr >= 0) ? 'Core mass must be zero or more.' : !(inp.N >= 100 && inp.N <= 9000) ? 'Speed must be 100–9000 r/min.' : '';
@@ -384,7 +387,7 @@ function render(inp, R) {
     ['oN', 'oP', 'oB'].forEach(id => { $(id).textContent = '–'; }); ['oNv', 'oPv', 'oBv'].forEach(id => { $(id).textContent = ''; });
     $('shaft').innerHTML = ''; $('shaft').setAttribute('height', 0);
     $('status').className = 'no';
-    $('status').innerHTML = `<b class="f-no">No catalogue bearing fits.</b> A Ø${fmt(R.boreIssue.d, R.boreIssue.d % 1 ? 2 : 0)} mm shaft is below ${R.boreIssue.min} mm, the smallest bore in the SKF tables used here (6000, 6200, 6300). Make the bearing seats at least Ø${R.boreIssue.min} mm, or use the stepped shaft designer with Ø${R.boreIssue.min} mm or larger seats.`;
+    $('status').innerHTML = `<b class="f-no">No catalogue bearing fits.</b> A Ø${fmt(R.boreIssue.d, R.boreIssue.d % 1 ? 2 : 0)} mm shaft is below ${R.boreIssue.min} mm, the smallest bore in the SKF tables used here (SKF 623). Make the bearing seats at least Ø${R.boreIssue.min} mm, or use the stepped shaft designer with Ø${R.boreIssue.min} mm or larger seats.`;
     $('why').textContent = '';
     return;
   }
@@ -630,7 +633,7 @@ function renderCharts(m, r, R) {
   const tr = (R.traces || []).sort((a, b) => a.n - b.n);
   const cols = [C[0], C[1], C[2], css('--acc'), mute];
   if (tr.length) {
-    const maxI = Math.max(...tr.map(t => t.trace[t.trace.length - 1].i));
+    const maxI = Math.max(2, ...tr.map(t => t.trace[t.trace.length - 1].i), ...R.perN.map(p => p.evals || 0));
     const series = tr.map((t, k) => { const xs = [], ys = []; let best = 0; t.trace.forEach(p => { best = Math.max(best, p.Nc1 || 0); xs.push(p.i); ys.push(best); }); xs.push(maxI); ys.push(best); return { name: t.n + ' bearings', xs, ys, color: cols[k % cols.length] }; });
     legend($('lgTr'), series.map(s => [s.name, s.color]).concat([['Required', bad, 1]]));
     chart($('cTr'), { xs: [1, maxI], xmin: 1, xmax: maxI, xlab: 'Layouts analysed', series, ymin: 0, ymax: Math.max(m.Nreq, ...series.flatMap(s => s.ys)) * 1.1, hl: [{ y: m.Nreq, color: bad }], tfmt: v => fmt(v) + ' r/min' });
@@ -673,7 +676,7 @@ function heat(m, r, R) {
 function catTable() {
   const S = E.CAT;
   $('cat').innerHTML = '<thead><tr><th>Designation</th><th>d</th><th>D</th><th>B</th><th>C kN</th><th>C0 kN</th><th>Pu kN</th><th>Ref. speed</th><th>Lim. speed</th><th>Mass kg</th></tr></thead><tbody>' +
-    ['62', '63', '60', 'NU2', 'NU3'].flatMap(k => S[k].rows).map(r => '<tr>' + r.map((v, i) => `<td class="${i ? 'n' : ''}">${i >= 7 && i <= 8 ? fmt(v) : v}</td>`).join('') + '</tr>').join('') + '</tbody>';
+    ['62', '63', '60', 'NU2', 'NU3'].flatMap(k => S[k].rows).map(r => '<tr>' + r.slice(0, 10).map((v, i) => `<td class="${i ? 'n' : ''}">${i >= 7 && i <= 8 ? fmt(v) : v}</td>`).join('') + '</tr>').join('') + '</tbody>';
 }
 
 /* ---------- events ---------- */
@@ -743,6 +746,17 @@ function fileName(e) { return `bearing-selection-d${e.inp.d}-L${e.inp.L}-${e.inp
 catTable();
 if (!load()) setAutos(true);
 calc();
+}
+</script>
+<script>
+{
+  const cur = document.querySelector('meta[name="app-version"]').content, b = document.getElementById('upd');
+  document.getElementById('updb').addEventListener('click', () => location.reload());
+  const check = () => fetch(location.pathname + '?check=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.text() : '').then(t => {
+    const m = t.match(/name="app-version" content="([^"]+)"/);
+    if (m && m[1] !== cur) b.hidden = false;
+  }).catch(() => {});
+  if (/github\.io$/.test(location.host)) { check(); setInterval(check, 5 * 60 * 1000); }
 }
 </script>
 <script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
