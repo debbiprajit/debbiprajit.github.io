@@ -1,0 +1,619 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Motor shaft bearing selector</title>
+<meta name="claude:search" content="An engineering calculator for electric motor shafts: enter shaft diameter, length, maximum speed and rotor core mass, and it works out how many rolling bearings the shaft needs, where to place them and which SKF deep groove ball or cylindrical roller bearing to use. It runs a finite element rotordynamic model, checks critical speed, deflection, misalignment, shaft fatigue and ISO 281 bearing life, and shows the shaft drawing, charts and an iteration history. Also known as a bearing selection tool, shaft critical speed calculator or rotor bearing layout optimiser.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Spectral:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0d0e18);--ink:light-dark(#14110f,#ecebf3);--mute:light-dark(#585c6b,#a5a9ba);--line:light-dark(#e1e3ea,#272b42);--panel:light-dark(#f4f5f9,#151829);--acc:light-dark(#1d2bd8,#8d97ff);--band:light-dark(#1d2bd8,#151b78);--s1:light-dark(#257de0,#338ced);--s2:light-dark(#f47230,#e76624);--s3:light-dark(#00b894,#00a888);--good:light-dark(#0a7d24,#45d063);--bad:light-dark(#c62f30,#ff7373);--steel:light-dark(#9aa1ad,#6d7486);--core:light-dark(#c9cdf7,#2c3380)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+h1,h2,h3,.num{font-family:Spectral,Georgia,serif;font-weight:500;line-height:1.05;margin:0}
+h2{font-size:clamp(26px,3.2vw,36px);margin-bottom:10px}h3{font-size:21px;margin:0 0 8px}
+.band{padding-block:clamp(24px,3.5vw,52px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+.lede{color:var(--mute);max-width:70ch;margin:0 0 18px}
+pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0!important;padding:3px 0!important;padding-inline-start:8em!important;text-align:start!important}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<style>
+.top{background:var(--band);color:#fff;padding-block:22px 26px}
+.top h1{font-size:clamp(32px,4.4vw,50px)}
+.top p{margin:8px 0 0;color:#dfe2ff;max-width:72ch}
+nav.scroll{display:flex;gap:18px;margin-top:16px;white-space:nowrap}
+nav.scroll a{flex:none;color:#fff;text-decoration:none;border-bottom:1px solid #ffffff66;padding-block:4px;font-size:15px}
+nav.scroll a:hover{border-color:#fff}
+</style>
+<header class="top band"><div class="wrap">
+  <h1>Motor shaft bearing selector</h1>
+  <p>Enter the shaft diameter, length, maximum speed and rotor core mass. The tool searches bearing counts and positions on a rotordynamic model of the shaft and picks bearings from the SKF catalogue.</p>
+  <nav class="scroll" aria-label="Sections"><a href="#tool">Calculator</a><a href="#checks">Checks</a><a href="#bearings">Bearings</a><a href="#dynamics">Rotordynamics</a><a href="#search">Placement search</a><a href="#method">Method</a></nav>
+</div></header>
+
+<style>
+.tool{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:clamp(20px,3vw,40px);align-items:start}
+@media(max-width:900px){.tool{grid-template-columns:minmax(0,1fr)}}
+form.inputs{background:var(--panel);border-radius:12px;padding:18px}
+.main3{display:grid;gap:12px}
+label.f{display:grid;gap:4px;font-size:14px;color:var(--mute)}
+label.f b{color:var(--ink);font-weight:500;font-size:15px}
+.inrow{display:flex;align-items:center;background:var(--bg);border:1px solid var(--line);border-radius:8px}
+.inrow:focus-within{border-color:var(--acc)}
+.inrow input{border:0;background:none;padding:10px 12px;font-size:22px;width:100%;font-variant-numeric:tabular-nums;outline:none}
+.inrow span{padding-right:12px;color:var(--mute);font-size:15px}
+.run{margin-top:14px;width:100%;min-height:48px;border:0;border-radius:8px;background:var(--acc);color:light-dark(#fff,#0d0e18);font-weight:600;font-size:17px;cursor:pointer}
+.run:disabled{opacity:.6;cursor:progress}
+#prog{font-size:14px;color:var(--mute);min-height:22px;margin-top:8px}
+details.adv{margin-top:14px;border-top:1px solid var(--line);padding-top:10px}
+details.adv summary{cursor:pointer;font-weight:500;min-height:36px;display:flex;align-items:center}
+.grp h4{margin:14px 0 6px;font-size:14px;font-weight:600}
+.grp .fl{display:grid;grid-template-columns:minmax(0,1fr) 112px;gap:8px;align-items:center;font-size:14px;padding-block:3px}
+.grp .fl input,.grp .fl select{width:100%;min-height:40px;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);font-size:16px}
+.grp .fl input[type=checkbox]{width:22px;min-height:22px;justify-self:start}
+.grp small{color:var(--mute)}
+.mini{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.mini button{min-height:40px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);cursor:pointer;font-size:14px}
+.sample{font-size:13px;color:var(--mute);margin-top:10px}
+.hero{display:grid;gap:14px}
+#shaft{width:100%;display:block;min-height:220px}
+.outs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;border-top:2px solid var(--ink)}
+@media(max-width:640px){.outs{grid-template-columns:minmax(0,1fr)}}
+.outs>div{padding:12px 14px 12px 0;border-bottom:1px solid var(--line)}
+.outs .k{font-size:14px;color:var(--mute)}
+.outs .num{font-size:clamp(30px,3.6vw,44px);margin:4px 0}
+.outs .v{font-size:15px}
+#status{font-size:15px;padding:10px 14px;border-radius:8px;background:var(--panel)}
+#status.ok{border-left:4px solid var(--good)}#status.no{border-left:4px solid var(--bad)}
+.why{font-size:15px;color:var(--mute)}
+</style>
+<section class="band" id="tool"><div class="wrap tool">
+  <form class="inputs" id="frm" autocomplete="off">
+    <div class="main3">
+      <label class="f"><b>Shaft diameter</b>at the bearing seats<span class="inrow"><input id="d" type="number" inputmode="decimal" min="10" max="110" step="any" value="40" required><span>mm</span></span></label>
+      <label class="f"><b>Shaft length</b>overall, drive end to non-drive end<span class="inrow"><input id="L" type="number" inputmode="decimal" min="10" max="3000" step="any" value="480" required><span>mm</span></span></label>
+      <label class="f"><b>Maximum speed</b>top of the 0 – n operating range<span class="inrow"><input id="N" type="number" inputmode="decimal" min="100" max="9000" step="any" value="6000" required><span>r/min</span></span></label>
+      <label class="f"><b>Rotor core mass</b>laminations with bars or magnets, mounted on the shaft. Blank = estimate<span class="inrow"><input id="mr" type="number" inputmode="decimal" min="0" step="any" value="17"><span>kg</span></span></label>
+    </div>
+    <button class="run" id="go" type="submit">Calculate</button>
+    <div id="prog" role="status" aria-live="polite"></div>
+    <details class="adv" id="advbox"><summary>Assumptions and limits (blank = automatic)</summary><div class="grp" id="adv"></div>
+      <div class="mini"><button type="button" id="reset">Reset to automatic</button></div>
+    </details>
+    <div class="mini"><button type="button" id="copy">Copy result summary</button><button type="button" data-ex="25,300,9000,4.5">Small, 9000 r/min</button><button type="button" data-ex="30,900,6000,7">Long shaft</button><button type="button" data-ex="90,1100,3000,200">Large motor</button></div>
+    <p class="sample">Opens with an example motor: 40 mm × 480 mm, 6000 r/min, 17 kg core, SS 420 shaft. The stator sits in the frame and does not load the shaft.</p>
+  </form>
+  <div class="hero">
+    <svg id="shaft" role="img" aria-label="Shaft drawing with bearing positions"></svg>
+    <div class="outs">
+      <div><div class="k">Bearings required</div><div class="num" id="oN">–</div><div class="v" id="oNv"></div></div>
+      <div><div class="k">Positions from drive end</div><div class="num" id="oP">–</div><div class="v" id="oPv"></div></div>
+      <div><div class="k">Bearing selection</div><div class="num" id="oB">–</div><div class="v" id="oBv"></div></div>
+    </div>
+    <div id="status">Calculating…</div>
+    <div class="why" id="why"></div>
+  </div>
+</div></section>
+
+<style>
+.alt{background:var(--panel)}
+.bars{display:grid;gap:10px;margin-top:8px}
+.bar{display:grid;grid-template-columns:minmax(0,230px) minmax(0,1fr) minmax(0,190px);gap:12px;align-items:center;font-size:15px}
+@media(max-width:700px){.bar{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.bar .tr{grid-column:1/-1;order:3}}
+.tr{height:14px;background:var(--line);border-radius:7px;position:relative;overflow:hidden}
+.tr i{position:absolute;left:0;top:0;bottom:0;border-radius:7px;background:var(--acc)}
+.tr i.over{background:var(--bad)}
+.bar .val{font-variant-numeric:tabular-nums;text-align:end}
+.tag{display:inline-block;font-size:13px;padding:1px 8px;border-radius:10px;border:1px solid currentColor;margin-inline-start:6px}
+.tag.ok{color:var(--good)}.tag.no{color:var(--bad)}
+.derived{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px 24px;margin-top:22px;padding-top:16px;border-top:1px solid var(--line)}
+.derived div{font-size:14px;color:var(--mute)}.derived b{display:block;color:var(--ink);font-size:20px;font-family:Spectral,Georgia,serif;font-weight:500}
+</style>
+<section class="band alt" id="checks"><div class="wrap">
+  <h2 id="chkH">Every check against its limit</h2>
+  <p class="lede">Each bar shows how much of the allowed limit the recommended layout uses. Below 100 % passes.</p>
+  <div class="bars" id="bars"></div>
+  <div class="derived" id="derived"></div>
+</div></section>
+
+<style>
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:start;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;font-size:14px;color:var(--mute)}
+td.n{font-variant-numeric:tabular-nums}
+details.tri{margin-top:8px}
+details.tri summary{cursor:pointer;color:var(--acc);font-size:14px;min-height:32px;display:flex;align-items:center}
+.f-ok{color:var(--good)}.f-no{color:var(--bad)}
+</style>
+<section class="band" id="bearings"><div class="wrap">
+  <h2 id="brgH">Bearings at each position</h2>
+  <p class="lede" id="arr"></p>
+  <div id="btab"></div>
+  <div id="tried"></div>
+</div></section>
+
+<style>
+.charts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px 32px}
+@media(max-width:900px){.charts{grid-template-columns:minmax(0,1fr)}}
+.ch{position:relative}
+.ch svg{width:100%;display:block}
+.ch p{margin:2px 0 6px;font-size:14px;color:var(--mute)}
+.tip{position:absolute;pointer-events:none;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:6px 9px;font-size:13px;box-shadow:0 4px 14px #0002;display:none;white-space:nowrap;z-index:2}
+.lg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--mute)}
+.lg i{display:inline-block;width:14px;height:3px;border-radius:2px;vertical-align:middle;margin-inline-end:5px}
+</style>
+<section class="band alt" id="dynamics"><div class="wrap">
+  <h2 id="dynH">Rotordynamics of the recommended layout</h2>
+  <p class="lede">Finite element model of the shaft with the rotor core, coupling, bearing and housing stiffness, and magnetic pull. Hover a chart to read values.</p>
+  <div class="charts">
+    <div class="ch" id="cMode"><h3>Mode shapes</h3><p>First three bending modes, normalised. The first must stay above the speed range plus margin.</p><div class="lg" id="lgMode"></div><svg></svg><div class="tip"></div></div>
+    <div class="ch" id="cMap"><h3>Critical speed map</h3><p>Natural frequencies against support stiffness, all bearings equal. Dot marks this design.</p><div class="lg" id="lgMap"></div><svg></svg><div class="tip"></div></div>
+    <div class="ch" id="cDef"><h3>Shaft deflection</h3><p>Worst-case sum of gravity, drive load, magnetic pull and amplified unbalance. Dashed: air-gap limit over the core.</p><svg></svg><div class="tip"></div></div>
+    <div class="ch" id="cMom"><h3>Bending moment</h3><p>Same load combination, used for the shaft fatigue check.</p><svg></svg><div class="tip"></div></div>
+  </div>
+</div></section>
+
+<section class="band" id="search"><div class="wrap">
+  <h2 id="srH">How the placement was found</h2>
+  <p class="lede">For each bearing count, every trial layout is analysed in full: loads, bearing choice, bearing stiffness, then re-analysis until the bearing choice settles. A pattern search moves each bearing back and forth and halves its step whenever no move helps. The smallest count with a layout that passes every check is recommended.</p>
+  <div class="charts">
+    <div class="ch" id="cTr"><h3>Search history</h3><p>Best first critical speed found so far, per bearing count. Dashed: required.</p><div class="lg" id="lgTr"></div><svg></svg><div class="tip"></div></div>
+    <div class="ch" id="cHeat"><h3>Two-bearing placement map</h3><p>Each cell is one layout of the drive-end and non-drive-end bearing, coloured by first critical speed (darker is higher). Hatched cells fail a check. Ring: best two-bearing layout.</p><svg></svg><div class="tip"></div></div>
+  </div>
+  <div class="scroll" style="margin-top:24px"><table class="stack" id="ntab"></table></div>
+</div></section>
+
+<style>
+.meth{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 40px}
+@media(max-width:900px){.meth{grid-template-columns:minmax(0,1fr)}}
+.meth h3{margin-top:18px}
+.meth p,.meth li{font-size:15px;max-width:70ch}
+.eq{font-family:"Cambria Math",Cambria,Georgia,serif;font-size:16px;background:var(--panel);padding:6px 10px;border-radius:6px;display:inline-block;margin:2px 0}
+.src{font-size:14px;color:var(--mute)}
+.src a{color:var(--acc)}
+</style>
+<section class="band alt" id="method"><div class="wrap">
+  <h2>Method, assumptions and limits</h2>
+  <p class="lede">The engineering basis, so results can be checked and signed off. Verify the final choice with SKF Bearing Select and a detailed rotordynamic analysis before release.</p>
+  <div class="meth">
+    <div>
+      <h3>1. Rotor model and material</h3>
+      <p>The shaft is a uniform Timoshenko beam (finite elements, deflection and slope at each node) with consistent mass and rotary inertia. Default material is SS 420 (EN 1.4021 / X20Cr13) +QT700: E = 200 GPa, G = 76 GPa, density 7750 kg/m³, R<sub>m</sub> ≥ 700 MPa, R<sub>p0.2</sub> ≥ 500 MPa (EN 10088-3 minimums). +QT800 and annealed are also available. The rotor core adds its entered mass and its inertia but no stiffness, which is conservative. Its outside diameter is worked out from the mass and stack length (lamination density 7650 kg/m³). The stator is carried by the frame, so it puts no load on the shaft or bearings. The coupling or pulley is a lumped mass at the middle of the shaft extension. Each bearing is a radial spring: Palmgren contact stiffness at its operating load, in series with the housing (end-shield) stiffness.</p>
+      <p>Unbalanced magnetic pull acts as a negative spring over the core: <span class="eq">k<sub>m</sub> = k<sub>red</sub> · π D<sub>r</sub> L<sub>s</sub> (B<sub>pk</sub>²/2) / (2 μ<sub>0</sub> g)</span>. It lowers the critical speed and amplifies deflection.</p>
+      <h3>2. Loads</h3>
+      <p>The model combines four load cases as a sum of magnitudes (worst phase): gravity, drive radial load at the shaft-end midpoint, magnetic pull from the initial eccentricity, and residual unbalance <span class="eq">F = m · G · ω</span> (ISO 21940-11 balance grade). Unbalance is multiplied by <span class="eq">1 / (1 − (n/n<sub>c1</sub>)²)</span>. When torque is not given, it is estimated from rotor volume (torque per rotor volume, about 20 kN·m/m³ for totally enclosed induction motors).</p>
+      <h3>3. Critical speed</h3>
+      <p>A variable-speed motor can dwell anywhere from 0 to n<sub>max</sub>, so the first bending critical must sit above the whole range: <span class="eq">n<sub>c1</sub> ≥ (1 + SM) · n<sub>max</sub></span>. API 541 asks for at least 15 % separation, and the default here is 20 %. Gyroscopic stiffening is ignored, which is conservative for forward whirl.</p>
+      <h3>4. Shaft checks</h3>
+      <p>Rotor deflection over the core ≤ 10 % of the air gap. Slope at each bearing ≤ its permissible misalignment (default 3.4′ for ball bearings and 3′ for cylindrical roller bearings, inside SKF's 2–10′ and up to 4′ ranges). Fatigue uses DE-Goodman with Marin surface and size factors: <span class="eq">1/n = 16/(πd³) · (2K<sub>f</sub>M<sub>a</sub>/S<sub>e</sub> + √3 K<sub>fs</sub>T<sub>m</sub>/S<sub>ut</sub>)</span>, plus a von Mises yield check.</p>
+    </div>
+    <div>
+      <h3>5. Bearing rating (ISO 281, SKF)</h3>
+      <p><span class="eq">L<sub>10h</sub> = a<sub>1</sub> · 10⁶/(60 n) · (C/P)<sup>p</sup></span>, with p = 3 for ball and 10/3 for roller bearings, evaluated at n<sub>max</sub>. <span class="eq">P = X F<sub>r</sub> + Y F<sub>a</sub></span> uses SKF's e, X, Y factors for Normal or C3 clearance. System life: <span class="eq">L<sub>sys</sub> = (Σ L<sub>i</sub><sup>−1.1</sup>)<sup>−1/1.1</sup></span>.</p>
+      <p>Each candidate must also pass: speed ≤ SKF limiting speed (shields ≈ 0.78×, contact seals ≈ 0.47× the open value), and for roller bearings also ≤ reference speed. Static safety s<sub>0</sub> = C<sub>0</sub>/P<sub>0</sub> ≥ 1.5. Minimum load: ball <span class="eq">F<sub>rm</sub> = k<sub>r</sub>(νn/1000)<sup>2/3</sup>(d<sub>m</sub>/100)²</span>, roller <span class="eq">F<sub>rm</sub> = k<sub>r</sub>(6 + 4n/n<sub>r</sub>)(d<sub>m</sub>/100)²</span> (kN). Slope must be within misalignment limits.</p>
+      <h3>6. Arrangement and preload</h3>
+      <p>The preferred arrangement is a deep groove ball bearing at each end: one locating, one axially free with a wave spring, <span class="eq">F = k · d</span> with k = 0.005–0.01 kN/mm (up to 0.02). Preload is raised as needed to meet the minimum load. If that fails, the search tries an NU cylindrical roller bearing at one end with a locating ball bearing at the other. Intermediate bearings are non-locating. Candidates are tried in the order 62, 63, 60 series, then NU 2, NU 3 ECP, and the first that passes is chosen.</p>
+      <h3>7. Placement search</h3>
+      <p>Bearings may not sit on the shaft extension, under the core or its end-winding clearance (unless intermediate core bearings are allowed), or closer than 1.5 bearing outside diameters apart. For two bearings the whole window is gridded first. Each next count starts by inserting a bearing at the largest first-mode amplitude. Score among passing layouts: 35 % critical speed margin, 30 % system life, 15 % deflection, 10 % slope, 10 % fatigue, minus a size penalty.</p>
+      <h3>Not modelled</h3>
+      <p>Stepped shaft sections, core stiffening, gyroscopic and damping effects, thermal growth, housing misalignment and modified life (a<sub>SKF</sub>). The automatic geometry follows typical IEC motor proportions. Replace it with real dimensions under Assumptions when you have them.</p>
+    </div>
+  </div>
+  <details class="tri"><summary>SKF catalogue data used by the tool</summary><div class="scroll"><table id="cat"></table></div></details>
+  <p class="src">Sources: SKF product tables for single row deep groove ball and cylindrical roller bearings (<a href="https://www.skf.com/group/products/rolling-bearings/ball-bearings/deep-groove-ball-bearings">skf.com</a>); SKF capped-bearing speed ratings; ISO 281 rating life; ISO 21940-11 balance grades; API 541 separation margin; SKF wave-spring preload guidance for electric motors; Shigley's shaft design (DE-Goodman, Marin factors); Palmgren rolling-bearing stiffness.</p>
+</div></section>
+
+<script src="engine.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const E = window.BearingEngine;
+const fmt = (v, d = 0) => v == null || !isFinite(v) ? '–' : Number(v).toLocaleString('en-US', { maximumFractionDigits: d, minimumFractionDigits: d });
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+
+/* ---------- advanced fields ---------- */
+const GROUPS = [
+ ['Rotor and geometry', [
+  ['E', 'Drive-end shaft extension', 'mm'], ['cNDE', 'Non-drive-end allowance (fan, encoder)', 'mm'], ['Ls', 'Rotor core stack length', 'mm'],
+  ['Dr', 'Rotor core outside diameter (blank = from core mass)', 'mm'], ['xr', 'Core centre from drive end', 'mm'], ['cEW', 'End-winding clearance each side', 'mm'],
+  ['gap', 'Air gap (radial)', 'mm'],
+  ['vertical', 'Shaft orientation', '', [['false', 'Horizontal'], ['true', 'Vertical']]]]],
+ ['Drive and loads', [
+  ['drive', 'Drive type', '', [['coupling', 'Flexible coupling'], ['vbelt', 'V-belt'], ['tbelt', 'Toothed belt'], ['gear', 'Spur gear'], ['none', 'None (integrated)'], ['custom', 'Custom radial load']]],
+  ['T', 'Rated torque', 'N·m'], ['TRV', 'Torque per rotor volume', 'kN·m/m³'], ['Dp', 'Coupling / pulley / gear pitch diameter', 'mm'],
+  ['Fcustom', 'Custom radial load at shaft end', 'N'], ['mAtt', 'Mass on shaft end (coupling, pulley)', 'kg'],
+  ['Fax', 'External axial load', 'N'], ['G', 'Balance grade G', 'mm/s']]],
+ ['Magnetic pull', [
+  ['ump', 'Include unbalanced magnetic pull', 'chk'], ['Bpk', 'Peak air-gap flux density', 'T'], ['ecc', 'Initial eccentricity', '% gap'], ['kred', 'Reduction factor (parallel paths)', '']]],
+ ['Bearings and life', [
+  ['life', 'Target L10h life', 'h'], ['rel', 'Reliability', '', [['90', '90 % (L10)'], ['95', '95 %'], ['99', '99 %']]],
+  ['seal', 'Sealing', '', [['2Z', 'Shields (-2Z)'], ['open', 'Open'], ['2RSH', 'Contact seals (-2RSH)']]],
+  ['clr', 'Internal clearance', '', [['C3', 'C3'], ['CN', 'Normal']]], ['nu', 'Grease base-oil viscosity at running temp.', 'mm²/s'],
+  ['kpre', 'Minimum spring preload factor', 'kN/mm'], ['kpreMax', 'Maximum spring preload factor', 'kN/mm'], ['s0min', 'Minimum static safety s0', ''],
+  ['kh', 'Housing radial stiffness', 'N/µm'], ['same', 'Same bearing at every position', 'chk']]],
+ ['Limits and search', [
+  ['SM', 'Critical speed separation margin', '%'], ['airFrac', 'Max rotor deflection', '% gap'], ['slopeBall', 'Ball bearing misalignment limit', 'arcmin'],
+  ['slopeRoller', 'Roller bearing misalignment limit', 'arcmin'],
+  ['mat', 'Shaft material', '', [['SS420QT700', 'SS 420 (1.4021) +QT700'], ['SS420QT800', 'SS 420 (1.4021) +QT800'], ['SS420A', 'SS 420 annealed'], ['C45', 'C45 normalised'], ['42CrMo4', '42CrMo4 Q&T'], ['34CrNiMo6', '34CrNiMo6 Q&T']]],
+  ['SFt', 'Minimum shaft safety factor', ''], ['Kf', 'Fatigue notch factor, bending', ''], ['Kfs', 'Fatigue notch factor, torsion', ''],
+  ['nMax', 'Most bearings to try', ''], ['core', 'Intermediate bearings in core zone', '', [['auto', 'Only if needed'], ['never', 'Never'], ['always', 'Always allowed']]]]]
+];
+const SEL = {}, CHK = {};
+$('adv').innerHTML = GROUPS.map(([g, fs]) => '<h4>' + g + '</h4>' + fs.map(([id, lab, unit, opts]) => {
+  if (opts) { SEL[id] = 1; return `<label class="fl" for="a_${id}"><span>${lab}</span><select id="a_${id}">${opts.map(o => `<option value="${o[0]}">${o[1]}</option>`).join('')}</select></label>`; }
+  if (unit === 'chk') { CHK[id] = 1; return `<label class="fl" for="a_${id}"><span>${lab}</span><input type="checkbox" id="a_${id}"></label>`; }
+  return `<label class="fl" for="a_${id}"><span>${lab}${unit ? ' <small>' + unit + '</small>' : ''}</span><input id="a_${id}" type="number" step="any" inputmode="decimal"></label>`;
+}).join('')).join('');
+const IDS = GROUPS.flatMap(g => g[1].map(f => f[0]));
+
+function setAutos(reset) {
+  const d = +$('d').value || 40, L = +$('L').value || 480, N = +$('N').value || 3000;
+  const D = E.defaults(d, L, N), M = E.makeModel({ d, L, N });
+  $('mr').placeholder = 'est. ' + M.mr.toFixed(1);
+  const est = { gap: M.gapmm.toFixed(2), T: M.T.toFixed(0), mAtt: M.mAtt.toFixed(2) };
+  for (const id of IDS) {
+    const el = $('a_' + id);
+    if (SEL[id]) { if (reset) el.value = String(D[id]); continue; }
+    if (CHK[id]) { if (reset) el.checked = !!D[id]; continue; }
+    const v = est[id] != null ? est[id] : D[id];
+    el.placeholder = v == null ? 'auto' : String(v);
+    if (reset) el.value = '';
+  }
+}
+function readInputs() {
+  const o = { d: +$('d').value, L: +$('L').value, N: +$('N').value };
+  if ($('mr').value !== '') o.mr = +$('mr').value;
+  for (const id of IDS) {
+    const el = $('a_' + id);
+    if (CHK[id]) o[id] = el.checked;
+    else if (SEL[id]) o[id] = id === 'vertical' ? el.value === 'true' : id === 'rel' ? +el.value : el.value;
+    else if (el.value !== '') o[id] = +el.value;
+  }
+  return o;
+}
+function save() { try { localStorage.setItem('bsel-v2', JSON.stringify(readInputs())); } catch (e) {} }
+function load() {
+  try {
+    const o = JSON.parse(localStorage.getItem('bsel-v2') || 'null'); if (!o) return false;
+    for (const k of ['d', 'L', 'N']) if (o[k]) $(k).value = o[k];
+    $('mr').value = o.mr != null ? o.mr : '';
+    setAutos(true);
+    for (const id of IDS) { if (!(id in o)) continue; const el = $('a_' + id); if (CHK[id]) el.checked = !!o[id]; else el.value = String(o[id]); }
+    return true;
+  } catch (e) { return false; }
+}
+
+/* ---------- worker ---------- */
+let worker = null, busy = false, last = null;
+try { worker = new Worker('engine.js'); } catch (e) { worker = null; }
+function calc() {
+  const inp = readInputs();
+  const bad = !(inp.d >= 10 && inp.d <= 110) ? 'Diameter must be 10–110 mm.' : !(inp.L >= 10 && inp.L <= 3000) ? 'Length must be 10–3000 mm.' : inp.mr != null && !(inp.mr >= 0) ? 'Core mass must be zero or more.' : !(inp.N >= 100 && inp.N <= 9000) ? 'Speed must be 100–9000 r/min.' : '';
+  if (bad) { $('prog').textContent = bad; return; }
+  if (busy) return;
+  busy = true; $('go').disabled = true; $('prog').textContent = 'Building model…'; save();
+  const done = r => { busy = false; $('go').disabled = false; last = { inp, r }; render(inp, r); };
+  if (worker) {
+    worker.onmessage = e => {
+      const m = e.data;
+      if (m.progress) { const p = m.progress; $('prog').textContent = p.stage === 'alt' ? `Checking whether ${p.d} mm keeps two bearings…` : `Searching ${p.n} bearings${p.allowCore ? ' (core zone allowed)' : ''} · ${p.evals} layouts analysed`; }
+      else if (m.result) done(m.result);
+      else if (m.error) { busy = false; $('go').disabled = false; $('prog').textContent = 'Calculation error: ' + m.error.split('\n')[0]; }
+    };
+    worker.onerror = () => { worker = null; busy = false; calc(); };
+    worker.postMessage(inp);
+  } else setTimeout(() => { try { done(E.run(inp)); } catch (err) { busy = false; $('go').disabled = false; $('prog').textContent = 'Calculation error: ' + err.message; } }, 30);
+}
+
+/* ---------- rendering ---------- */
+const ROLE = { loc: 'locating', spring: 'axially free, wave spring', float: 'non-locating', crb: 'non-locating (NU)' };
+const FAIL = { crit: 'first critical speed too close to the speed range', slope: 'bearing misalignment too large', defl: 'rotor deflection too large for the air gap', fatigue: 'shaft safety factor too low', bearing: 'no catalogue bearing passes at one or more positions', geometry: 'bearings do not fit the available shaft length', speed: 'no catalogue bearing at this bore is rated for the speed' };
+const CK = { life: 'life', speed: 'speed', s0: 'static safety', minLoad: 'minimum load', slope: 'misalignment' };
+const posName = (i, n) => i === 0 ? 'DE' : i === n - 1 ? 'NDE' : 'Mid ' + i;
+
+const SECS = ['checks', 'bearings', 'dynamics', 'search'];
+function render(inp, R) {
+  const r = R.result, m = R.model;
+  $('prog').textContent = `Done in ${fmt(R.ms / 1000, 1)} s · ${fmt(R.perN.reduce((s, p) => s + p.evals, 0))} layouts analysed`;
+  SECS.forEach(id => { $(id).style.display = R.geomIssue ? 'none' : ''; });
+  if (R.geomIssue) {
+    const g = R.geomIssue;
+    ['oN', 'oP', 'oB'].forEach(id => { $(id).textContent = '–'; }); ['oNv', 'oPv', 'oBv'].forEach(id => { $(id).textContent = ''; });
+    $('shaft').innerHTML = ''; $('shaft').setAttribute('height', 0);
+    $('status').className = 'no';
+    $('status').innerHTML = `<b class="f-no">Shaft too short.</b> A ${fmt(g.L)} mm shaft cannot hold two ${g.bore} mm-bore bearings (about ${fmt(g.B)} mm wide each) with the rotor core and its clearances between them.` + (g.Lmin ? ` With the current assumptions it needs at least <b>${fmt(g.Lmin)} mm</b>.` : '') + ` To go shorter, reduce the drive-end extension, core length or end-winding clearance under Assumptions.`;
+    $('why').textContent = '';
+    return;
+  }
+  if (!r) { $('status').textContent = 'No layout could be analysed. Check the inputs.'; return; }
+  const n = r.n, bs = r.bearings;
+  $('oN').textContent = r.feasible ? n : n + '?';
+  $('oNv').textContent = r.feasible ? (n === 2 ? 'Two-bearing layout' : n + '-bearing layout, statically indeterminate') : 'Best attempt, not all checks pass';
+  $('oP').textContent = bs.map(b => fmt(b.x)).join(' · ');
+  $('oPv').textContent = 'mm from the drive-end face. Span ' + bs.slice(1).map((b, i) => fmt(b.x - bs[i].x)).join(' + ') + ' mm';
+  const names = bs.map(b => b.chosen ? b.chosen.desig : 'none');
+  const uniq = [...new Set(names)];
+  $('oB').textContent = uniq.length === 1 ? uniq[0] : uniq.join(' / ');
+  $('oBv').textContent = bs.map((b, i) => posName(i, n) + ': ' + (b.chosen ? b.chosen.full : 'no pass') + ', ' + ROLE[b.role]).join('; ') + (r.Fpre ? `. Wave spring ${fmt(r.Fpre)} N.` : '.');
+  const st = $('status');
+  st.className = r.feasible ? 'ok' : 'no';
+  st.innerHTML = r.feasible
+    ? `<b class="f-ok">All checks pass.</b> First critical speed ${fmt(r.Nc1)} r/min, ${fmt(r.Nc1 / m.N, 1)}× the maximum speed. System L10h ${fmt(r.Lsys)} h.`
+    : `<b class="f-no">No layout passes every check.</b> Failing: ${r.fails.map(f => FAIL[f] || f).join('; ')}.`;
+  // why this many
+  const perN = R.perN.slice().sort((a, b) => a.n - b.n);
+  let why = perN.filter(p => !p.feasible).map(p => `${p.n} bearings: ${p.fails.map(f => FAIL[f] || f).join(', ')} (best n<sub>c1</sub> ${fmt(p.Nc1)} r/min against ${fmt(m.Nreq)} required).`).join(' ');
+  if (R.speedIssue) why += ` No 60, 62, 63, NU 2 or NU 3 bearing with a ${R.speedIssue.bore} mm bore is rated for ${fmt(m.N)} r/min with ${R.speedIssue.seal === 'open' ? 'open' : R.speedIssue.seal} bearings. Largest bores that are: ${R.speedIssue.lims.map(l => l.desig + ' (' + l.bore + ' mm)').join(', ') || 'none'}. Use a stepped journal, open bearings or high-speed or hybrid bearings.`;
+  if (R.alt) why += ` Alternative: a ${R.alt.d} mm shaft (bore ${R.alt.bore} mm) keeps two bearings, with ${R.alt.bearings.join(' and ')} at ${R.alt.pos.map(v => fmt(v)).join(' and ')} mm.`;
+  $('why').innerHTML = why;
+  drawShaft(m, r);
+  renderChecks(m, r);
+  renderBearings(m, r);
+  renderCharts(m, r, R);
+  renderNTab(m, R);
+}
+
+function renderChecks(m, r) {
+  const ch = r.bearings.map(b => b.chosen).filter(Boolean);
+  const minL = ch.length ? Math.min(...ch.map(c => c.L10h)) : 0;
+  const spd = ch.length ? Math.max(...ch.map(c => m.N / c.nAllow)) : 0;
+  const ml = ch.length ? Math.max(...ch.map(c => c.Frm / Math.max(c.Feff, 1))) : 0;
+  const sl = Math.max(...r.bearings.map(b => b.th / (b.chosen ? b.chosen.thAllow : 1e-3)));
+  const rows = [
+    ['First critical speed', m.Nreq / r.Nc1, `${fmt(r.Nc1)} vs ≥ ${fmt(m.Nreq)} r/min`],
+    ['Rotor deflection at air gap', r.yCore / m.yAllow, `${fmt(r.yCore, 1)} vs ${fmt(m.yAllow, 0)} µm`],
+    ['Bearing misalignment', sl, `${fmt(Math.max(...r.bearings.map(b => b.th)) * 1e3, 3)} mrad max`],
+    ['Shaft fatigue and yield', m.inp.SFt / Math.min(r.SFmin, r.SYmin), `SF ${fmt(Math.min(r.SFmin, r.SYmin), 1)} vs ≥ ${m.inp.SFt}`],
+    ['Bearing life (shortest)', minL ? m.inp.life / minL : 9, `${fmt(minL)} vs ≥ ${fmt(m.inp.life)} h`],
+    ['Bearing speed rating', spd, `${fmt(m.N)} r/min, ${fmt(spd * 100)} % of allowed`],
+    ['Bearing minimum load', ml, ml < 1 ? 'met' : 'not met']
+  ];
+  $('chkH').textContent = r.feasible ? 'Every check passes, with the margins below' : 'Some checks fail: the red bars show which';
+  $('bars').innerHTML = rows.map(([k, u, t]) => {
+    const pct = u * 100, ok = u <= 1 + 1e-9;
+    return `<div class="bar"><div>${k}<span class="tag ${ok ? 'ok' : 'no'}">${ok ? 'pass' : 'fail'}</span></div><div class="tr" aria-label="${fmt(pct)} percent of limit"><i class="${ok ? '' : 'over'}" style="width:${Math.min(100, Math.max(1, pct))}%"></i></div><div class="val">${fmt(pct)} % · ${t}</div></div>`;
+  }).join('');
+  const D = [
+    ['Rotor core mass', fmt(m.mr, 1) + ' kg' + (m.mrGiven ? ' (entered)' : ' (estimated)')], ['Core outside diameter', fmt(m.Dr) + ' mm' + (m.mrGiven && !m.DrGiven ? ' (from mass)' : '')],
+    ['Shaft material', m.mat.name], ['Rated torque', fmt(m.T) + ' N·m'], ['Power at max speed', fmt(m.Ppow, 1) + ' kW'],
+    ['Drive radial load', fmt(m.Fext) + ' N'], ['Residual unbalance force', fmt(m.Fub + m.FubA) + ' N × ' + fmt(r.DAF, 2)],
+    ['Air gap', fmt(m.gapmm, 2) + ' mm'], ['Magnetic pull stiffness', '−' + fmt(m.km / 1e6, 1) + ' N/µm'],
+    ['Critical speed without magnetic pull', fmt(r.Nc1noUMP) + ' r/min'], ['Bearing seat bore', m.bore + ' mm'], ['System L10h', fmt(r.Lsys) + ' h']
+  ];
+  $('derived').innerHTML = D.map(([k, v]) => `<div>${k}<b>${v}</b></div>`).join('');
+}
+
+function renderBearings(m, r) {
+  const n = r.n;
+  $('brgH').textContent = r.feasible ? `${n} bearings: ${[...new Set(r.bearings.map(b => b.chosen && b.chosen.full))].join(', ')}` : 'Bearings at each position (best attempt)';
+  $('arr').textContent = r.arrangement + (r.Fpre ? `. Wave spring preload ${fmt(r.Fpre)} N, set by the minimum-load requirement (F = k·d, k = ${m.inp.kpre}–${m.inp.kpreMax} kN/mm).` : '.') + (n > 2 ? ' With three or more bearings the shaft is statically indeterminate: seats must be line-bored coaxially, or loads will differ from those shown.' : '');
+  const hd = ['Position', 'Role', 'Bearing', 'd × D × B mm', 'Fr N', 'Fa N', 'P N', 'L10h h', 'Speed use', 'Min load N', 'Slope′'];
+  const rows = r.bearings.map((b, i) => {
+    const c = b.chosen || b.tried[0];
+    if (!c) return '';
+    const cell = (v, ok) => `<td class="n ${ok === false ? 'f-no' : ''}">${v}</td>`;
+    return `<tr><td>${posName(i, n)} · ${fmt(b.x)} mm</td><td>${ROLE[b.role]}</td><td><b>${esc(b.chosen ? c.full : 'none passes')}</b></td><td class="n">${c.d} × ${c.D} × ${c.B}</td>${cell(fmt(b.R))}${cell(fmt(c.Fa))}${cell(fmt(c.P))}${cell(fmt(c.L10h), c.ok.life)}${cell(fmt(100 * m.N / c.nAllow) + ' %', c.ok.speed)}${cell(fmt(c.Frm), c.ok.minLoad)}${cell(fmt(b.th * 180 / Math.PI * 60, 2) + ' / ' + fmt(c.thAllow * 180 / Math.PI * 60, 1), c.ok.slope)}</tr>`;
+  }).join('');
+  $('btab').innerHTML = `<div class="scroll"><table class="stack"><thead><tr>${hd.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>`;
+  $('tried').innerHTML = r.bearings.map((b, i) => `<details class="tri"><summary>Candidates checked at ${posName(i, n)} (${fmt(b.x)} mm)</summary><div class="scroll"><table class="stack"><thead><tr><th>Bearing</th><th>C kN</th><th>L10h h</th><th>Limiting speed</th><th>Result</th></tr></thead><tbody>${b.tried.map(c => `<tr><td>${esc(c.full)}</td><td class="n">${fmt(c.C / 1000, 1)}</td><td class="n">${fmt(c.L10h)}</td><td class="n">${fmt(c.nAllow)} r/min</td><td class="${c.fails.length ? 'f-no' : 'f-ok'}">${c.fails.length ? 'fails ' + c.fails.map(f => CK[f]).join(', ') : 'passes'}</td></tr>`).join('')}</tbody></table></div></details>`).join('');
+}
+
+function renderNTab(m, R) {
+  const rows = R.perN.slice().sort((a, b) => a.n - b.n || a.allowCore - b.allowCore);
+  $('srH').textContent = R.result && R.result.feasible ? `${R.result.n} bearings is the smallest count that passes` : 'No bearing count passed every check';
+  $('ntab').innerHTML = `<thead><tr><th>Bearings</th><th>Result</th><th>Best positions mm</th><th>n<sub>c1</sub> r/min</th><th>System L10h h</th><th>Layouts analysed</th></tr></thead><tbody>` +
+    rows.map(p => `<tr><td>${p.n}${p.allowCore ? ' (core zone)' : ''}</td><td class="${p.feasible ? 'f-ok' : 'f-no'}">${p.feasible ? 'passes' : p.fails.map(f => FAIL[f] || f).join('; ')}</td><td class="n">${p.pos.map(v => fmt(v)).join(', ')}</td><td class="n">${fmt(p.Nc1)}</td><td class="n">${fmt(p.Lsys)}</td><td class="n">${fmt(p.evals)}</td></tr>`).join('') + '</tbody>';
+}
+
+/* ---------- shaft drawing ---------- */
+function drawShaft(m, r) {
+  const svg = $('shaft'), W = svg.clientWidth || 700;
+  const L = m.L, pad = 24, sc = (W - 2 * pad) / L;
+  const big = Math.max(m.Dr, ...r.bearings.map(b => b.chosen ? b.chosen.D : m.d * 2));
+  let vs = sc; if (big * vs > 230) vs = 230 / big; if (m.d * vs < 10) vs = 10 / m.d;
+  const H = Math.max(240, big * vs + 150), cy = 70 + big * vs / 2;
+  const X = x => pad + x * sc, Y = h => h * vs / 2;
+  const ink = css('--ink'), mute = css('--mute'), acc = css('--acc'), steel = css('--steel'), core = css('--core'), line = css('--line'), bad = css('--bad');
+  let s = `<defs><linearGradient id="gS" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${steel}" stop-opacity=".55"/><stop offset=".45" stop-color="${steel}" stop-opacity=".95"/><stop offset="1" stop-color="${steel}" stop-opacity=".6"/></linearGradient>
+  <pattern id="lam" width="4" height="8" patternUnits="userSpaceOnUse"><rect width="4" height="8" fill="${core}"/><line x1="0" y1="0" x2="0" y2="8" stroke="${acc}" stroke-opacity=".35"/></pattern>
+  <pattern id="ko" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="8" stroke="${mute}" stroke-opacity=".35" stroke-width="2"/></pattern></defs>`;
+  // keep-out (end windings) zones
+  const kh = Math.max(m.Dr * 1.25, m.d * 3);
+  const pw = (a, b) => Math.max(0, X(b) - X(a));
+  s += `<rect x="${X(m.kLo)}" y="${cy - Y(kh)}" width="${pw(m.kLo, m.xs1)}" height="${2 * Y(kh)}" fill="url(#ko)"/><rect x="${X(m.xs2)}" y="${cy - Y(kh)}" width="${pw(m.xs2, m.kHi)}" height="${2 * Y(kh)}" fill="url(#ko)"/>`;
+  // stator outline
+  const sh = Math.max(0, Y(kh) - Y(m.Dr) - 2);
+  s += `<rect x="${X(m.xs1)}" y="${cy - Y(kh)}" width="${pw(m.xs1, m.xs2)}" height="${sh}" fill="${line}"/><rect x="${X(m.xs1)}" y="${cy + Y(m.Dr) + 2}" width="${pw(m.xs1, m.xs2)}" height="${sh}" fill="${line}"/>`;
+  // coupling hub
+  s += `<rect x="${X(0)}" y="${cy - Y(2.2 * m.d)}" width="${pw(0, m.E)}" height="${2 * Y(2.2 * m.d)}" rx="3" fill="none" stroke="${mute}" stroke-dasharray="4 3"/>`;
+  // shaft
+  s += `<rect x="${X(0)}" y="${cy - Y(m.d)}" width="${X(L) - X(0)}" height="${2 * Y(m.d)}" rx="2" fill="url(#gS)" stroke="${ink}" stroke-opacity=".5"/>`;
+  s += `<line x1="${X(0) - 8}" y1="${cy}" x2="${X(L) + 8}" y2="${cy}" stroke="${ink}" stroke-opacity=".5" stroke-dasharray="14 4 2 4"/>`;
+  // rotor core
+  s += `<rect x="${X(m.xs1)}" y="${cy - Y(m.Dr)}" width="${pw(m.xs1, m.xs2)}" height="${2 * Y(m.Dr)}" fill="url(#lam)" stroke="${acc}" stroke-opacity=".6"/>`;
+  s += `<text x="${(X(m.xs1) + X(m.xs2)) / 2}" y="${cy + 5}" text-anchor="middle" font-size="13" fill="${ink}">rotor core ${fmt(m.mr, 1)} kg</text>`;
+  // bearings
+  r.bearings.forEach((b, i) => {
+    const c = b.chosen || b.tried[0]; if (!c) return;
+    const x0 = X(b.x - c.B / 2), w = Math.max(6, c.B * sc), yo = Y(c.D), yi = Y(c.d), ok = !!b.chosen && r.feasible;
+    const col = ok ? acc : bad, mid = (yo + yi) / 2, rr = Math.max(2, (yo - yi) * 0.28);
+    for (const sg of [-1, 1]) {
+      const yA = cy + sg * yi, yB = cy + sg * yo;
+      s += `<rect x="${x0}" y="${Math.min(yA, yB)}" width="${w}" height="${Math.abs(yB - yA)}" fill="${css('--bg')}" stroke="${col}" stroke-width="1.5"/>`;
+      s += c.type === 'DGBB' ? `<circle cx="${x0 + w / 2}" cy="${cy + sg * mid}" r="${Math.min(rr, w / 2 - 1)}" fill="${col}"/>` : `<rect x="${x0 + w * 0.2}" y="${cy + sg * mid - rr}" width="${w * 0.6}" height="${2 * rr}" fill="${col}"/>`;
+    }
+    const ly = 18 + (i % 2) * 18;
+    const anchor = b.x < L * 0.12 ? 'start' : b.x > L * 0.88 ? 'end' : 'middle';
+    s += `<line x1="${X(b.x)}" y1="${ly + 4}" x2="${X(b.x)}" y2="${cy - yo - 3}" stroke="${col}" stroke-opacity=".5"/>`;
+    s += `<text x="${X(b.x)}" y="${ly}" text-anchor="${anchor}" font-size="13" font-weight="600" fill="${ink}">${esc(c.desig)} · ${posName(i, r.n)}</text>`;
+  });
+  // drive load arrow
+  if (m.Fext > 0) { const ax = X(m.xload), y1 = cy + Y(2.2 * m.d) + 6; s += `<line x1="${ax}" y1="${y1}" x2="${ax}" y2="${y1 + 26}" stroke="${css('--s2')}" stroke-width="2.5"/><path d="M${ax - 5} ${y1 + 8} L${ax} ${y1} L${ax + 5} ${y1 + 8}" fill="none" stroke="${css('--s2')}" stroke-width="2.5"/><text x="${ax + 8}" y="${y1 + 24}" font-size="13" fill="${ink}">${fmt(m.Fext)} N</text>`; }
+  // dimension chain
+  const dy = cy + Math.max(Y(kh), Y(big)) + 28;
+  const pts = [0, ...r.bearings.map(b => b.x), L];
+  s += `<line x1="${X(0)}" y1="${dy}" x2="${X(L)}" y2="${dy}" stroke="${mute}"/>`;
+  pts.forEach(p => { s += `<line x1="${X(p)}" y1="${dy - 6}" x2="${X(p)}" y2="${dy + 6}" stroke="${mute}"/>`; });
+  const zones = [[m.xmin, Math.max(m.xmin, m.kLo)], [Math.min(m.xmax, m.kHi), m.xmax]];
+  if (r.allowCore) zones.push([m.xs1, m.xs2]);
+  zones.forEach(z => { s += `<rect x="${X(z[0])}" y="${dy - 4}" width="${Math.max(3, X(z[1]) - X(z[0]))}" height="8" rx="3" fill="${acc}" opacity=".28"/>`; });
+  r.bearings.forEach((b, i) => { s += `<text x="${X(b.x)}" y="${dy + 22}" text-anchor="middle" font-size="13" fill="${ink}" font-weight="600">${fmt(b.x)}</text>`; });
+  s += `<text x="${X(0)}" y="${dy + 40}" font-size="13" fill="${mute}">DE end 0</text><text x="${X(L)}" y="${dy + 40}" text-anchor="end" font-size="13" fill="${mute}">NDE end ${fmt(L)} mm</text><text x="${W / 2}" y="${dy + 40}" text-anchor="middle" font-size="13" fill="${mute}">tinted: allowed bearing zones</text>`;
+  svg.setAttribute('viewBox', `0 0 ${W} ${dy + 50}`); svg.setAttribute('height', dy + 50);
+  svg.innerHTML = s;
+}
+
+/* ---------- charts ---------- */
+function ticks(a, b, n) {
+  const span = b - a || 1, st0 = span / n, mag = 10 ** Math.floor(Math.log10(st0)), f = st0 / mag;
+  const st = (f < 1.5 ? 1 : f < 3 ? 2 : f < 7 ? 5 : 10) * mag, out = [];
+  for (let v = Math.ceil(a / st) * st; v <= b + st * 1e-6; v += st) out.push(+v.toPrecision(12));
+  return out;
+}
+function chart(box, o) {
+  const svg = box.querySelector('svg'), tip = box.querySelector('.tip');
+  const W = svg.clientWidth || 500, H = o.h || 250, ml = 58, mr = 14, mt = 12, mb = 40;
+  const ink = css('--ink'), mute = css('--mute'), line = css('--line');
+  const lx = o.logx ? v => Math.log10(v) : v => v;
+  const xs = o.xs, xa = lx(o.xmin != null ? o.xmin : Math.min(...xs)), xb = lx(o.xmax != null ? o.xmax : Math.max(...xs));
+  let ya = o.ymin, yb = o.ymax;
+  if (ya == null || yb == null) { const all = o.series.flatMap(s => s.ys).concat((o.hl || []).map(h => h.y)).filter(v => v != null && isFinite(v)); if (ya == null) ya = Math.min(0, ...all); if (yb == null) yb = Math.max(...all) * 1.08 || 1; }
+  const X = v => ml + (lx(v) - xa) / (xb - xa) * (W - ml - mr), Y = v => mt + (1 - (v - ya) / (yb - ya)) * (H - mt - mb);
+  let s = '';
+  const yt = ticks(ya, yb, 4);
+  yt.forEach(v => { s += `<line x1="${ml}" x2="${W - mr}" y1="${Y(v)}" y2="${Y(v)}" stroke="${line}"/><text x="${ml - 6}" y="${Y(v) + 4}" text-anchor="end" font-size="12" fill="${mute}">${(o.yfmt || fmt)(v)}</text>`; });
+  const xt = o.logx ? [1, 2, 3, 4].map(k => 10 ** (Math.round(xa) + k - 1)).filter(v => lx(v) >= xa - 1e-9 && lx(v) <= xb + 1e-9) : ticks(xa, xb, Math.max(3, Math.floor(W / 110)));
+  xt.forEach(v => { s += `<text x="${X(v)}" y="${H - mb + 18}" text-anchor="middle" font-size="12" fill="${mute}">${(o.xfmt || fmt)(v)}</text>`; });
+  s += `<text x="${W - mr}" y="${H - 4}" text-anchor="end" font-size="12" fill="${mute}">${o.xlab}</text><text x="${ml}" y="${mt - 2 + 0}" font-size="12" fill="${mute}" dy="-2"></text>`;
+  s += `<line x1="${ml}" x2="${W - mr}" y1="${Y(Math.max(ya, Math.min(0, yb)))}" y2="${Y(Math.max(ya, Math.min(0, yb)))}" stroke="${mute}" stroke-opacity=".6"/>`;
+  (o.bands || []).forEach(b => { s += `<rect x="${X(b.x0)}" y="${mt}" width="${X(b.x1) - X(b.x0)}" height="${H - mt - mb}" fill="${b.fill}" opacity=".5"/>`; if (b.label) s += `<text x="${(X(b.x0) + X(b.x1)) / 2}" y="${mt + 14}" text-anchor="middle" font-size="12" fill="${mute}">${b.label}</text>`; });
+  (o.vm || []).forEach(v => { s += `<path d="M${X(v.x)} ${H - mb} l-5 8 h10z" fill="${v.color || ink}"/>`; });
+  (o.hl || []).forEach(h => { const x0 = h.x0 != null ? X(h.x0) : ml, x1 = h.x1 != null ? X(h.x1) : W - mr; s += `<line x1="${x0}" x2="${x1}" y1="${Y(h.y)}" y2="${Y(h.y)}" stroke="${h.color || ink}" stroke-width="1.5" stroke-dasharray="6 4"/>`; if (h.label) s += `<text x="${x1 - 2}" y="${Y(h.y) - 5}" text-anchor="end" font-size="12" fill="${ink}">${h.label}</text>`; });
+  o.series.forEach(sr => {
+    let d = '', pen = false;
+    sr.ys.forEach((v, i) => { if (v == null || !isFinite(v) || v > yb * 1.0001 || v < ya - Math.abs(ya) * 1e-4) { pen = false; return; } const px = X(sr.xs ? sr.xs[i] : xs[i]), py = Y(v); d += (pen ? 'L' : 'M') + px.toFixed(1) + ' ' + py.toFixed(1); pen = true; });
+    s += `<path d="${d}" fill="none" stroke="${sr.color}" stroke-width="2" ${sr.dash ? 'stroke-dasharray="' + sr.dash + '"' : ''} stroke-linejoin="round"/>`;
+  });
+  (o.dots || []).forEach(p => { s += `<circle cx="${X(p.x)}" cy="${Y(p.y)}" r="5" fill="${p.color}" stroke="${css('--bg')}" stroke-width="2"/>`; });
+  s += `<line class="xh" x1="0" x2="0" y1="${mt}" y2="${H - mb}" stroke="${mute}" opacity="0"/><rect x="${ml}" y="${mt}" width="${W - ml - mr}" height="${H - mt - mb}" fill="transparent" class="hit"/>`;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('height', H); svg.innerHTML = s;
+  const hit = svg.querySelector('.hit'), xh = svg.querySelector('.xh');
+  const move = ev => {
+    const rc = svg.getBoundingClientRect(), px = (ev.clientX - rc.left) * W / rc.width;
+    let bi = 0, bd = 1e9;
+    const xarr = o.series[0].xs || xs;
+    xarr.forEach((v, i) => { const dd = Math.abs(X(v) - px); if (dd < bd) { bd = dd; bi = i; } });
+    xh.setAttribute('x1', X(xarr[bi])); xh.setAttribute('x2', X(xarr[bi])); xh.setAttribute('opacity', 1);
+    tip.innerHTML = `<b>${o.xlab}: ${(o.xfmt || fmt)(xarr[bi])}</b><br>` + o.series.map(sr => { const xi = sr.xs ? nearestIdx(sr.xs, xarr[bi]) : bi; return `${esc(sr.name)}: ${(o.tfmt || fmt)(sr.ys[xi])}`; }).join('<br>');
+    tip.style.display = 'block';
+    const bx = box.getBoundingClientRect(), tx = ev.clientX - bx.left + 14;
+    tip.style.left = Math.min(tx, bx.width - tip.offsetWidth - 4) + 'px'; tip.style.top = (ev.clientY - bx.top + 14) + 'px';
+  };
+  hit.addEventListener('pointermove', move); hit.addEventListener('pointerleave', () => { tip.style.display = 'none'; xh.setAttribute('opacity', 0); });
+}
+function nearestIdx(a, v) { let bi = 0, bd = 1e18; a.forEach((x, i) => { const d = Math.abs(x - v); if (d < bd) { bd = d; bi = i; } }); return bi; }
+function legend(el, items) { el.innerHTML = items.map(([n, c, dash]) => `<span><i style="background:${dash ? 'repeating-linear-gradient(90deg,' + c + ' 0 6px,transparent 6px 10px)' : c}"></i>${esc(n)}</span>`).join(''); }
+
+function renderCharts(m, r, R) {
+  const C = [css('--s1'), css('--s2'), css('--s3')], ink = css('--ink'), bad = css('--bad'), mute = css('--mute');
+  const bx = r.bearings.map(b => ({ x: b.x, color: ink }));
+  legend($('lgMode'), r.freqs.map((f, i) => [`Mode ${i + 1} · ${fmt(f)} r/min`, C[i]]));
+  chart($('cMode'), { xs: r.xs, xlab: 'Position from drive end, mm', series: r.modes.map((y, i) => ({ name: 'Mode ' + (i + 1), ys: y, color: C[i] })), ymin: -1.1, ymax: 1.1, vm: bx, yfmt: v => fmt(v, 1), tfmt: v => fmt(v, 2) });
+  const kN = r.ks.map(k => k / 1e6);
+  legend($('lgMap'), [['Mode 1', C[0]], ['Mode 2', C[1]], ['Mode 3', C[2]], ['Required n_c1', bad, 1], ['Max speed', mute, 1]]);
+  const ymx = Math.max(m.Nreq * 1.4, r.Nc1 * 1.3);
+  chart($('cMap'), { xs: kN, logx: true, xlab: 'Support stiffness, N/µm', series: r.map.map((y, i) => ({ name: 'Mode ' + (i + 1), ys: y, color: C[i] })), ymin: 0, ymax: ymx,
+    hl: [{ y: m.Nreq, color: bad, label: 'required ' + fmt(m.Nreq) }, { y: m.N, color: mute }], dots: [{ x: r.kAvg / 1e6, y: r.Nc1, color: ink }], tfmt: v => fmt(v) + ' r/min', xfmt: v => fmt(v) });
+  const yl = m.yAllow;
+  chart($('cDef'), { xs: r.xs, xlab: 'Position from drive end, mm', series: [{ name: 'Deflection, µm', ys: r.defl, color: C[0] }], ymin: 0, ymax: Math.max(...r.defl, yl) * 1.12,
+    hl: [{ y: yl, x0: m.xs1, x1: m.xs2, color: bad, label: 'limit ' + fmt(yl) + ' µm' }], vm: bx, tfmt: v => fmt(v, 1) + ' µm' });
+  chart($('cMom'), { xs: r.xs, xlab: 'Position from drive end, mm', series: [{ name: 'Bending moment', ys: r.moment, color: C[1] }], ymin: 0, vm: bx, tfmt: v => fmt(v, 1) + ' N·m' });
+  // search history
+  const tr = (R.traces || []).sort((a, b) => a.n - b.n);
+  const cols = [C[0], C[1], C[2], css('--acc'), mute];
+  if (tr.length) {
+    const maxI = Math.max(...tr.map(t => t.trace[t.trace.length - 1].i));
+    const series = tr.map((t, k) => { const xs = [], ys = []; let best = 0; t.trace.forEach(p => { best = Math.max(best, p.Nc1 || 0); xs.push(p.i); ys.push(best); }); xs.push(maxI); ys.push(best); return { name: t.n + ' bearings', xs, ys, color: cols[k % cols.length] }; });
+    legend($('lgTr'), series.map(s => [s.name, s.color]).concat([['Required', bad, 1]]));
+    chart($('cTr'), { xs: [1, maxI], xmin: 1, xmax: maxI, xlab: 'Layouts analysed', series, ymin: 0, ymax: Math.max(m.Nreq, ...series.flatMap(s => s.ys)) * 1.1, hl: [{ y: m.Nreq, color: bad }], tfmt: v => fmt(v) + ' r/min' });
+  }
+  heat(m, r, R);
+}
+
+function heat(m, r, R) {
+  const box = $('cHeat'), svg = box.querySelector('svg'), tip = box.querySelector('.tip'), g = R.grid2;
+  if (!g) { box.style.display = 'none'; return; } box.style.display = '';
+  const W = svg.clientWidth || 500, ml = 58, mt = 10, mb = 42, mr = 10;
+  const nx = g.x2.length, ny = g.x1.length, cw = (W - ml - mr) / nx, chh = Math.max(6, Math.min(cw, 280 / ny)), H = mt + mb + chh * ny;
+  const ncs = g.Z.flat().map(z => z[2]), nmin = Math.min(...ncs), nmax = Math.max(...ncs);
+  const ramp = ['#cce3fd', '#9dc8f7', '#6aabf1', '#338ced', '#2370cd', '#1757ac', '#0e3d7e'];
+  const ink = css('--ink'), mute = css('--mute'), bg = css('--bg');
+  let s = `<defs><pattern id="hh" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="${bg}" stroke-width="2.2"/></pattern></defs>`;
+  g.Z.forEach((row, i) => row.forEach((z, j) => {
+    const col = ramp[nmax - nmin < 1 ? 3 : Math.min(ramp.length - 1, Math.floor((z[2] - nmin) / (nmax - nmin) * ramp.length))];
+    const x = ml + j * cw + 1, y = mt + (ny - 1 - i) * chh + 1, w = Math.max(1, cw - 2), h = Math.max(1, chh - 2);
+    s += `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="2" fill="${col}" data-i="${i}" data-j="${j}"/>`;
+    if (!z[1]) s += `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="2" fill="url(#hh)" pointer-events="none"/>`;
+  }));
+  const two = r.n === 2 ? r.bearings : null;
+  let bi = 0, bj = 0, bo = 1e9; g.Z.forEach((row, i) => row.forEach((z, j) => { if (z[0] < bo) { bo = z[0]; bi = i; bj = j; } }));
+  s += `<circle cx="${ml + (bj + 0.5) * cw}" cy="${mt + (ny - 1 - bi + 0.5) * chh}" r="${Math.max(6, Math.min(cw, chh) * 0.7)}" fill="none" stroke="${ink}" stroke-width="2.5"/>`;
+  [0, Math.floor(nx / 2), nx - 1].forEach(j => { s += `<text x="${ml + (j + 0.5) * cw}" y="${H - mb + 18}" text-anchor="middle" font-size="12" fill="${mute}">${fmt(g.x2[j])}</text>`; });
+  [0, Math.floor(ny / 2), ny - 1].forEach(i => { s += `<text x="${ml - 6}" y="${mt + (ny - 1 - i + 0.5) * chh + 4}" text-anchor="end" font-size="12" fill="${mute}">${fmt(g.x1[i])}</text>`; });
+  s += `<text x="${W - mr}" y="${H - 4}" text-anchor="end" font-size="12" fill="${mute}">Non-drive-end bearing position, mm</text><text x="4" y="${mt + 10}" font-size="12" fill="${mute}" transform="rotate(-90 12 ${mt + 60})" dx="-40">DE bearing, mm</text>`;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('height', H); svg.innerHTML = s;
+  svg.onpointermove = ev => {
+    const t = ev.target; if (!t.dataset || t.dataset.i == null) { tip.style.display = 'none'; return; }
+    const z = g.Z[+t.dataset.i][+t.dataset.j];
+    tip.innerHTML = `<b>DE ${fmt(g.x1[+t.dataset.i])} mm · NDE ${fmt(g.x2[+t.dataset.j])} mm</b><br>n<sub>c1</sub> ${fmt(z[2])} r/min<br>System L10h ${fmt(z[3])} h<br>${z[1] ? 'passes, score ' + fmt(-z[0], 3) : 'fails: ' + esc(z[4].split(' ').map(f => FAIL[f] || f).join('; '))}`;
+    tip.style.display = 'block'; const b = box.getBoundingClientRect();
+    tip.style.left = Math.min(ev.clientX - b.left + 12, b.width - tip.offsetWidth - 4) + 'px'; tip.style.top = (ev.clientY - b.top + 12) + 'px';
+  };
+  svg.onpointerleave = () => { tip.style.display = 'none'; };
+}
+
+function catTable() {
+  const S = E.CAT;
+  $('cat').innerHTML = '<thead><tr><th>Designation</th><th>d</th><th>D</th><th>B</th><th>C kN</th><th>C0 kN</th><th>Pu kN</th><th>Ref. speed</th><th>Lim. speed</th><th>Mass kg</th></tr></thead><tbody>' +
+    ['62', '63', '60', 'NU2', 'NU3'].flatMap(k => S[k].rows).map(r => '<tr>' + r.map((v, i) => `<td class="${i ? 'n' : ''}">${i >= 7 && i <= 8 ? fmt(v) : v}</td>`).join('') + '</tr>').join('') + '</tbody>';
+}
+
+/* ---------- events ---------- */
+$('frm').addEventListener('submit', e => { e.preventDefault(); calc(); });
+for (const k of ['d', 'L', 'N']) $(k).addEventListener('change', () => setAutos(false));
+$('reset').addEventListener('click', () => { setAutos(true); calc(); });
+document.querySelectorAll('[data-ex]').forEach(b => b.addEventListener('click', () => { const [d, L, N, mr] = b.dataset.ex.split(','); $('d').value = d; $('L').value = L; $('N').value = N; $('mr').value = mr; setAutos(true); calc(); }));
+$('copy').addEventListener('click', () => {
+  if (!last || !last.r.result) return;
+  const r = last.r.result, i = last.inp;
+  const txt = `Shaft ${i.d} mm × ${i.L} mm, 0–${i.N} r/min\nBearings: ${r.n}${r.feasible ? '' : ' (not all checks pass)'}\n` + r.bearings.map((b, k) => `${posName(k, r.n)} at ${fmt(b.x)} mm: ${b.chosen ? b.chosen.full : 'none'} (${ROLE[b.role]}), Fr ${fmt(b.R)} N, L10h ${b.chosen ? fmt(b.chosen.L10h) : '–'} h`).join('\n') + `\n${r.arrangement}${r.Fpre ? ', wave spring ' + fmt(r.Fpre) + ' N' : ''}\nFirst critical speed ${fmt(r.Nc1)} r/min (required ≥ ${fmt(last.r.model.Nreq)})\nRotor deflection ${fmt(r.yCore, 1)} µm (limit ${fmt(last.r.model.yAllow)} µm), shaft SF ${fmt(Math.min(r.SFmin, r.SYmin), 1)}, system L10h ${fmt(r.Lsys)} h`;
+  navigator.clipboard.writeText(txt).then(() => { $('copy').textContent = 'Copied'; setTimeout(() => $('copy').textContent = 'Copy result summary', 1500); }, () => { $('prog').textContent = 'Copy was blocked by the browser.'; });
+});
+let rt = null;
+const ro = new ResizeObserver(() => { clearTimeout(rt); rt = setTimeout(() => { if (last && last.r.result) { drawShaft(last.r.model, last.r.result); renderCharts(last.r.model, last.r.result, last.r); } }, 120); });
+ro.observe(document.body);
+const mq = matchMedia('(prefers-color-scheme: dark)');
+const reDraw = () => { if (last && last.r.result) { drawShaft(last.r.model, last.r.result); renderCharts(last.r.model, last.r.result, last.r); } };
+mq.addEventListener('change', reDraw);
+new MutationObserver(reDraw).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
+catTable();
+if (!load()) setAutos(true);
+calc();
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
