@@ -641,6 +641,9 @@ function run(inp, cb) {
   const t0 = Date.now();
   const M = makeModel(inp);
   const out = { model: summariseModel(M), perN: [], warnings: [] };
+  if (M.inp.d < BORES[0]) {   // nothing in the catalogue tables fits a seat this small
+    out.boreIssue = { d: M.inp.d, min: BORES[0] }; out.ms = Date.now() - t0; return out;
+  }
   const geomOK = G => G.xmax - G.xmin >= G.sMin * 0.999 && G.xmin <= G.kLo + 1e-9 && G.kHi <= G.xmax + 1e-9;
   if (!geomOK(M)) {   // two bearings and the core cannot fit: find the shortest length that works
     let Lmin = null;
@@ -924,7 +927,7 @@ function runStepped(inp, cb) {
   // input checks that do not need analysis
   M.segs.forEach((g, i) => {
     if (g.role !== 'seat') return;
-    if (g.d < 10 || g.d > 104.999) out.warnings.push({ row: g.row, t: `Seat Ø${g.d} is outside the 10–100 mm bore range of the catalogue.` });
+    if (g.d > 104.999) out.warnings.push({ row: g.row, t: `Seat Ø${g.d} is above the 100 mm largest bore in the catalogue tables. It is analysed as Ø100.` });
     else if (Math.abs(g.d - g.bore) > 1e-6) out.warnings.push({ row: g.row, t: `Seat Ø${g.d} is not a standard bearing bore. It is analysed as Ø${g.bore} (machine the seat to Ø${g.bore} k5/m5) or change it to the next size up.` });
     const left = M.segs.slice(0, i).map(s => s.dm), right = M.segs.slice(i + 1).map(s => s.dm);
     const okL = !left.length || Math.max(...left) <= g.bore + 1e-9, okR = !right.length || Math.max(...right) <= g.bore + 1e-9;
@@ -933,6 +936,8 @@ function runStepped(inp, cb) {
     if (!nb.some(s => s.dm > g.bore + 1e-9)) out.warnings.push({ row: g.row, t: `Seat ${g.row} has no shoulder on either side to locate the bearing. Add a shoulder, or use a circlip or locknut.` });
   });
   const seats = M.seats;
+  const small = seats.filter(g => g.d < BORES[0]);
+  if (small.length) { out.seatIssue = `Bearing seat${small.length > 1 ? 's' : ''} at step ${small.map(g => g.row).join(', ')} ${small.length > 1 ? 'are' : 'is'} below Ø${BORES[0]} mm, the smallest bore in the SKF tables used here (6000, 6200, 6300). Make bearing seats at least Ø${BORES[0]} mm.`; out.ms = Date.now() - t0; return out; }
   if (seats.length < 2) { out.seatIssue = 'Mark at least two steps as bearing seats.'; out.ms = Date.now() - t0; return out; }
   if (M.Ls > 0 && (!seats.some(g => g.x1 <= M.xs1 + 1e-9) || !seats.some(g => g.x0 >= M.xs2 - 1e-9))) {
     out.seatIssue = 'The rotor core needs at least one bearing seat on each side of it.'; out.ms = Date.now() - t0; return out;

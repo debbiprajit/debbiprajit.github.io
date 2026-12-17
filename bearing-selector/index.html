@@ -83,7 +83,7 @@ details.adv summary{cursor:pointer;font-weight:500;min-height:36px;display:flex;
   <form class="inputs" id="frm" autocomplete="off">
     <nav class="mode" aria-label="Shaft type"><a href="index.html" aria-current="page">Uniform shaft</a><a href="stepped.html">Stepped shaft</a></nav>
         <div class="main3">
-      <label class="f"><b>Shaft diameter</b>at the bearing seats<span class="inrow"><input id="d" type="number" inputmode="decimal" min="10" max="110" step="any" value="40" required><span>mm</span></span></label>
+      <label class="f"><b>Shaft diameter</b>at the bearing seats<span class="inrow"><input id="d" type="number" inputmode="decimal" min="0.01" max="110" step="any" value="40" required><span>mm</span></span></label>
       <label class="f"><b>Shaft length</b>overall, drive end to non-drive end<span class="inrow"><input id="L" type="number" inputmode="decimal" min="10" max="3000" step="any" value="480" required><span>mm</span></span></label>
       <label class="f"><b>Maximum speed</b>top of the 0 – n operating range<span class="inrow"><input id="N" type="number" inputmode="decimal" min="100" max="9000" step="any" value="6000" required><span>r/min</span></span></label>
       <label class="f"><b>Rotor core mass</b>laminations with bars or magnets, mounted on the shaft. Blank = estimate<span class="inrow"><input id="mr" type="number" inputmode="decimal" min="0" step="any" value="17"><span>kg</span></span></label>
@@ -352,7 +352,7 @@ let worker = null, busy = false, last = null;
 try { worker = new Worker('engine.js'); } catch (e) { worker = null; }
 function calc() {
   const inp = readInputs();
-  const bad = !(inp.d >= 10 && inp.d <= 110) ? 'Diameter must be 10–110 mm.' : !(inp.L >= 10 && inp.L <= 3000) ? 'Length must be 10–3000 mm.' : inp.mr != null && !(inp.mr >= 0) ? 'Core mass must be zero or more.' : !(inp.N >= 100 && inp.N <= 9000) ? 'Speed must be 100–9000 r/min.' : '';
+  const bad = !(inp.d >= 0.01 && inp.d <= 110) ? 'Diameter must be 0.01–110 mm.' : !(inp.L >= 10 && inp.L <= 3000) ? 'Length must be 10–3000 mm.' : inp.mr != null && !(inp.mr >= 0) ? 'Core mass must be zero or more.' : !(inp.N >= 100 && inp.N <= 9000) ? 'Speed must be 100–9000 r/min.' : '';
   if (bad) { $('prog').textContent = bad; return; }
   if (busy) return;
   busy = true; $('go').disabled = true; $('prog').textContent = 'Building model…'; save();
@@ -379,7 +379,15 @@ const SECS = ['checks', 'bearings', 'loads', 'dynamics', 'search'];
 function render(inp, R) {
   const r = R.result, m = R.model;
   $('prog').textContent = `Done in ${fmt(R.ms / 1000, 1)} s · ${fmt(R.perN.reduce((s, p) => s + p.evals, 0))} layouts analysed`;
-  SECS.forEach(id => { $(id).style.display = R.geomIssue ? 'none' : ''; });
+  SECS.forEach(id => { $(id).style.display = R.geomIssue || R.boreIssue ? 'none' : ''; });
+  if (R.boreIssue) {
+    ['oN', 'oP', 'oB'].forEach(id => { $(id).textContent = '–'; }); ['oNv', 'oPv', 'oBv'].forEach(id => { $(id).textContent = ''; });
+    $('shaft').innerHTML = ''; $('shaft').setAttribute('height', 0);
+    $('status').className = 'no';
+    $('status').innerHTML = `<b class="f-no">No catalogue bearing fits.</b> A Ø${fmt(R.boreIssue.d, R.boreIssue.d % 1 ? 2 : 0)} mm shaft is below ${R.boreIssue.min} mm, the smallest bore in the SKF tables used here (6000, 6200, 6300). Make the bearing seats at least Ø${R.boreIssue.min} mm, or use the stepped shaft designer with Ø${R.boreIssue.min} mm or larger seats.`;
+    $('why').textContent = '';
+    return;
+  }
   if (R.geomIssue) {
     const g = R.geomIssue;
     ['oN', 'oP', 'oB'].forEach(id => { $(id).textContent = '–'; }); ['oNv', 'oPv', 'oBv'].forEach(id => { $(id).textContent = ''; });

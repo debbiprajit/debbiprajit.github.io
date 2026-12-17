@@ -302,7 +302,7 @@ const ROLES = E.ROLES, SHORT = { coupling: 'Coupling', plain: 'Plain', seat: 'Se
 function drawRows() {
   $('rows').innerHTML = steps.map((s, i) => `<div class="st"><span class="no">${i + 1}</span>
     <select id="s${i}role" aria-label="Step ${i + 1} role">${Object.keys(ROLES).map(k => `<option value="${k}"${k === s.role ? ' selected' : ''}>${SHORT[k]}</option>`).join('')}</select>
-    <input class="in-d" id="s${i}d" type="number" step="any" min="1" inputmode="decimal" value="${s.d}" aria-label="Step ${i + 1} diameter mm" placeholder="Ø">
+    <input class="in-d" id="s${i}d" type="number" step="any" min="0.01" inputmode="decimal" value="${s.d}" aria-label="Step ${i + 1} diameter mm" placeholder="Ø">
     <input class="in-L" id="s${i}L" type="number" step="any" min="0.1" inputmode="decimal" value="${s.L}" aria-label="Step ${i + 1} length mm" placeholder="L">
     <input class="in-r" id="s${i}r" type="number" step="any" min="0" inputmode="decimal" value="${s.r}" aria-label="Step ${i + 1} fillet radius mm" placeholder="r">
     <span class="kb"><input id="s${i}k" type="checkbox"${s.key ? ' checked' : ''} aria-label="Step ${i + 1} keyseat"></span>
