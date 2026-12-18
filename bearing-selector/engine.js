@@ -793,7 +793,7 @@ function evaluate(M, posIn, opt) {
   const cCrit = (M.Nreq - Nc1) / M.Nreq;
   const thAllow = sel.picks.map(p => { const c = p.chosen || p.tried[0]; return c ? c.thAllow : inp.slopeBall / 60 * PI / 180; });
   const cSlope = Math.max(...th.map((t, i) => t / thAllow[i] - 1));
-  const cDefl = yCore / M.yAllow - 1;
+  const cDefl = M.yAllow > 0 ? yCore / M.yAllow - 1 : -1;   // no rotor core: no air gap to protect
   const cFat = (inp.SFt - Math.min(SFmin, SYmin)) / inp.SFt;
   if (cCrit > 0) fails.push('crit');
   if (cSlope > 0) fails.push('slope');
@@ -815,7 +815,7 @@ function evaluate(M, posIn, opt) {
   // objective
   const sCrit = clamp((Nc1 / M.Nreq - 1) / 0.5, -2, 1);
   const sLife = clamp(Math.log10(Lsys / inp.life), -2, 1);
-  const sDefl = clamp(1 - yCore / M.yAllow, -2, 1);
+  const sDefl = M.yAllow > 0 ? clamp(1 - yCore / M.yAllow, -2, 1) : 1;
   const sSlope = clamp(-cSlope, -2, 1);
   const sFat = clamp(Math.min(SFmin, SYmin) / inp.SFt - 1, -2, 1);
   const sizeP = sel.picks.reduce((s, p, k) => s + (p.chosen ? (p.chosen.D / r62(bores[k])[2] - 1) : 0.5), 0) / n;
@@ -1223,7 +1223,7 @@ function makeSteppedModel(inpRaw) {
   M.inp.cplSteps = cpl; M.inp.coreStep = inpRaw.coreStep == null ? 'auto' : inpRaw.coreStep;
   M.stepped = true; M.cpl = cpl; M.core = core;
   M.segs = S.map(g => Object.assign({}, g, { x0: g.x0 * mm, x1: g.x1 * mm }));
-  if (!cg) { M.xs1 = M.xs2 = 0; M.Ls = 0; M.km = 0; M.Fump0 = 0; M.Fub = 0; }
+  if (!cg) { M.xs1 = M.xs2 = 0; M.Ls = 0; M.km = 0; M.Fump0 = 0; M.Fub = 0; M.Dr = 0; M.gap = 0; M.gapmm = null; M.yAllow = null; }
   else { M.xs1 = c0 * mm; M.xs2 = c1 * mm; M.Ls = (c1 - c0) * mm; }
   M.xload = E > 0 ? E * mm / 2 : 0;
   const segAt = xx => { for (const g of M.segs) if (xx >= g.x0 - 1e-12 && xx < g.x1 - 1e-12) return g; return M.segs[M.segs.length - 1]; };

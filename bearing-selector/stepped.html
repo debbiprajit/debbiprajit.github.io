@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="app-version" content="2026-12-17.6">
+<meta name="app-version" content="2026-12-18.1">
 <title>Stepped shaft designer</title>
 <meta name="claude:search" content="An engineering design page for stepped electric motor shafts: enter each step of the shaft with its diameter, length, fillet radius and keyseat, and it finds which steps should carry bearings, plus speed and rotor core mass. It chooses how many bearings and which seats, selects SKF bearings, and checks critical speed, deflection, shoulder-fillet and keyseat fatigue strength and bearing life, with a shaft drawing and charts. Also called a shaft design calculator or stepped shaft analysis tool.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -300,11 +300,11 @@ details.tri summary{cursor:pointer;color:var(--acc);font-size:14px;min-height:32
       <p>Fretting at press-fitted core and bearing seats, undercuts and grooves (circlip grooves need their own stress check), gyroscopic and damping effects, thermal growth and modified life (a<sub>SKF</sub>).</p>
     </div>
   </div>
-  <p class="src">Page version 2026-12-17.6. Sources: SKF product tables for deep groove ball and cylindrical roller bearings; NTN Electric Motor Handbook (6200 and 6300 series); NSK Rolling Bearings catalogue E1103, Part C (60, 62, 63 deep groove ball; NU 2, 22, 3, 23 E cylindrical roller); ISO 281; ISO 21940-11; API 541; Peterson's Stress Concentration Factors (shoulder fillet curve fits); Noda et al. and Tipton et al. on Peterson shoulder-fillet errors; Shigley's Mechanical Engineering Design (keyseat factors, Neuber notch sensitivity, DE-Goodman); EN 10088-3 for 1.4021; ASTM B211M and ASM data for aluminium 7075-T6; IS 2062 for mild steel E250.</p>
+  <p class="src">Page version 2026-12-18.1. Sources: SKF product tables for deep groove ball and cylindrical roller bearings; NTN Electric Motor Handbook (6200 and 6300 series); NSK Rolling Bearings catalogue E1103, Part C (60, 62, 63 deep groove ball; NU 2, 22, 3, 23 E cylindrical roller); ISO 281; ISO 21940-11; API 541; Peterson's Stress Concentration Factors (shoulder fillet curve fits); Noda et al. and Tipton et al. on Peterson shoulder-fillet errors; Shigley's Mechanical Engineering Design (keyseat factors, Neuber notch sensitivity, DE-Goodman); EN 10088-3 for 1.4021; ASTM B211M and ASM data for aluminium 7075-T6; IS 2062 for mild steel E250.</p>
 </div></section>
 
-<script src="engine.js?v=2026-12-17.6"></script>
-<script src="report.js?v=2026-12-17.6"></script>
+<script src="engine.js?v=2026-12-18.1"></script>
+<script src="report.js?v=2026-12-18.1"></script>
 <script>
 {
 const $ = id => document.getElementById(id);
@@ -435,7 +435,7 @@ function load() {
 
 /* ---------- run ---------- */
 let worker = null, busy = false, last = null;
-try { worker = new Worker('engine.js?v=2026-12-17.6'); } catch (e) { worker = null; }
+try { worker = new Worker('engine.js?v=2026-12-18.1'); } catch (e) { worker = null; }
 function calc() {
   const inp = readInputs();
   const bad = inp.segs.some(s => !(s.d > 0) || !(s.L > 0)) ? 'Every step needs a diameter and a length above zero.' : inp.segs.reduce((a, s) => a + s.L, 0) < 10 ? 'Total shaft length must be at least 10 mm.' : !(inp.N >= 100 && inp.N <= 9000) ? 'Speed must be 100–9000 r/min.' : inp.mr != null && !(inp.mr >= 0) ? 'Core mass must be zero or more.' : inp.Fc != null && !(inp.Fc >= 0 && inp.Fc <= 1e6) ? 'Load on coupling must be 0–1,000,000 N.' : '';
@@ -508,7 +508,7 @@ function renderChecks(m, r) {
   const sl = Math.max(...r.bearings.map(b => b.th / (b.chosen ? b.chosen.thAllow : 1e-3)));
   const rows = [
     ['First critical speed', m.Nreq / r.Nc1, `${fmt(r.Nc1)} vs ≥ ${fmt(m.Nreq)} r/min`],
-    ['Rotor deflection at air gap', r.yCore / m.yAllow, `${fmt(r.yCore, 1)} vs ${fmt(m.yAllow, 0)} µm`],
+    m.yAllow > 0 ? ['Rotor deflection at air gap', r.yCore / m.yAllow, `${fmt(r.yCore, 1)} vs ${fmt(m.yAllow, 0)} µm`] : ['Rotor deflection at air gap', null, 'not applicable: no rotor core'],
     ['Bearing misalignment', sl, `${fmt(Math.max(...r.bearings.map(b => b.th)) * 1e3, 3)} mrad max`],
     ['Shaft fatigue and yield', m.inp.SFt / Math.min(r.SFmin, r.SYmin), `SF ${fmt(Math.min(r.SFmin, r.SYmin), 1)} vs ≥ ${m.inp.SFt}`],
     ['Bearing life (shortest)', minL ? m.inp.life / minL : 9, `${fmt(minL)} vs ≥ ${fmt(m.inp.life)} h`],
@@ -517,14 +517,14 @@ function renderChecks(m, r) {
   ];
   $('chkH').textContent = r.feasible ? 'Every check passes, with the margins below' : 'Some checks fail: the red bars show which';
   $('bars').innerHTML = rows.map(([k, u, t]) => {
-    const pct = u * 100, ok = u <= 1 + 1e-9;
-    return `<div class="bar"><div>${k}<span class="tag ${ok ? 'ok' : 'no'}">${ok ? 'pass' : 'fail'}</span></div><div class="tr" aria-label="${fmt(pct)} percent of limit"><i class="${ok ? '' : 'over'}" style="width:${Math.min(100, Math.max(1, pct))}%"></i></div><div class="val">${fmt(pct)} % · ${t}</div></div>`;
+    const na = u == null, pct = na ? 0 : u * 100, ok = na || u <= 1 + 1e-9;
+    return `<div class="bar"><div>${k}<span class="tag ${ok ? 'ok' : 'no'}">${na ? 'n/a' : ok ? 'pass' : 'fail'}</span></div><div class="tr" aria-label="${fmt(pct)} percent of limit"><i class="${ok ? '' : 'over'}" style="width:${Math.min(100, Math.max(1, pct))}%"></i></div><div class="val">${fmt(pct)} % · ${t}</div></div>`;
   }).join('');
   const D = [
-    ['Rotor core mass', fmt(m.mr, 1) + ' kg' + (m.mrGiven ? ' (entered)' : ' (estimated)')], ['Core outside diameter', fmt(m.Dr) + ' mm' + (m.mrGiven && !m.DrGiven ? ' (from mass)' : '')],
+    ['Rotor core mass', fmt(m.mr, 1) + ' kg' + (m.mrGiven ? ' (entered)' : ' (estimated)')], ['Core outside diameter', (m.Dr ? fmt(m.Dr) : '–') + ' mm' + (m.mrGiven && !m.DrGiven ? ' (from mass)' : '')],
     ['Shaft material', m.mat.name], ['Shaft strength', `tensile ${fmt(m.mat.Sut / 1e6)} / yield ${fmt(m.mat.Sy / 1e6)} MPa`], ['Rated torque', fmt(m.T) + ' N·m'], ['Power at max speed', fmt(m.Ppow, 1) + ' kW'],
     ['Load on coupling', fmt(m.Fext) + ' N' + (m.FcGiven ? ' (entered)' : ' (estimated)')], ['Residual unbalance force', fmt(m.Fub + m.FubA) + ' N × ' + fmt(r.DAF, 2)],
-    ['Air gap', fmt(m.gapmm, 2) + ' mm'], ['Magnetic pull stiffness', '−' + fmt(m.km / 1e6, 1) + ' N/µm'],
+    ['Air gap', m.gapmm ? fmt(m.gapmm, 2) + ' mm' : '– (no rotor core)'], ['Magnetic pull stiffness', '−' + fmt(m.km / 1e6, 1) + ' N/µm'],
     ['Critical speed without magnetic pull', fmt(r.Nc1noUMP) + ' r/min'], ['Seat bores used', [...new Set(r.bearings.map(b => b.bore))].join(', ') + ' mm'], ['System L10h', fmt(r.Lsys) + ' h']
   ];
   $('derived').innerHTML = D.map(([k, v]) => `<div>${k}<b>${v}</b></div>`).join('');

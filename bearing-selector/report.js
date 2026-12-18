@@ -45,13 +45,13 @@ function checkRows(m, r) {
   const sf = Math.min(r.SFmin, r.SYmin);
   return [
     ['First critical speed', fmt(r.Nc1) + ' r/min', '>= ' + fmt(m.Nreq) + ' r/min', m.Nreq / r.Nc1],
-    ['Rotor deflection at air gap', fmt(r.yCore, 1) + ' µm', '<= ' + fmt(m.yAllow) + ' µm', r.yCore / m.yAllow],
+    m.yAllow > 0 ? ['Rotor deflection at air gap', fmt(r.yCore, 1) + ' µm', '<= ' + fmt(m.yAllow) + ' µm', r.yCore / m.yAllow] : ['Rotor deflection at air gap', '–', 'no rotor core', null],
     ['Bearing misalignment', fmt(thMax * 180 / Math.PI * 60, 2) + "'", 'per bearing type', sl],
     ['Shaft fatigue and yield', 'SF ' + fmt(sf, 1), '>= ' + m.inp.SFt, m.inp.SFt / sf],
     ['Bearing life (shortest)', fmt(minL) + ' h', '>= ' + fmt(m.inp.life) + ' h', minL ? m.inp.life / minL : 9],
     ['Bearing speed rating', fmt(m.N) + ' r/min', fmt(spd * 100) + ' % of allowed', spd],
-    ['Bearing minimum load', ml < 1 ? 'met' : 'not met', 'SKF minimum load', ml]
-  ].map(([a, b, c, u]) => [a, b, c, fmt(u * 100) + ' %', u <= 1 + 1e-9 ? 'PASS' : 'FAIL']);
+    ['Bearing minimum load', ml < 1 ? 'met' : 'not met', 'minimum load (SKF method)', ml]
+  ].map(([a, b, c, u]) => [a, b, c, u == null ? '–' : fmt(u * 100) + ' %', u == null ? 'N/A' : u <= 1 + 1e-9 ? 'PASS' : 'FAIL']);
 }
 
 async function makePdf(o) {   // o: {kind, inp, R, when, png:{data,w,h}|null, url}
@@ -120,7 +120,7 @@ async function makePdf(o) {   // o: {kind, inp, R, when, png:{data,w,h}|null, ur
   // checks
   head('Checks against limits');
   table(['Check', 'Result', 'Limit', 'Use of limit', 'Status'], checkRows(m, r), {
-    didParseCell: d => { if (d.section === 'body' && d.column.index === 4) { d.cell.styles.textColor = d.cell.raw === 'PASS' ? [10, 125, 36] : [198, 47, 48]; d.cell.styles.fontStyle = 'bold'; } } });
+    didParseCell: d => { if (d.section === 'body' && d.column.index === 4) { d.cell.styles.textColor = d.cell.raw === 'PASS' ? [10, 125, 36] : d.cell.raw === 'N/A' ? [110, 110, 110] : [198, 47, 48]; d.cell.styles.fontStyle = 'bold'; } } });
   // bearings
   head('Bearings');
   table(['Position', 'Role', 'Bearing', 'd x D x B', 'Fr N', 'Fa N', 'P N', 'L10h h', 'Speed use', 'Min load N', "Slope '"],

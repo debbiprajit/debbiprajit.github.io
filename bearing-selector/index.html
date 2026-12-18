@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="app-version" content="2026-12-17.6">
+<meta name="app-version" content="2026-12-18.1">
 <title>Motor shaft bearing selector</title>
 <meta name="claude:search" content="An engineering calculator for electric motor shafts: enter shaft diameter, length, maximum speed and rotor core mass, and it works out how many rolling bearings the shaft needs, where to place them and which deep groove ball or cylindrical roller bearing to use from the SKF, NTN and NSK catalogues. It runs a finite element rotordynamic model, checks critical speed, deflection, misalignment, shaft fatigue and ISO 281 bearing life, and shows the shaft drawing, charts and an iteration history. Also known as a bearing selection tool, shaft critical speed calculator or rotor bearing layout optimiser.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -275,11 +275,11 @@ details.tri summary{cursor:pointer;color:var(--acc);font-size:14px;min-height:32
     </div>
   </div>
   <details class="tri"><summary>Bearing catalogue data used by the tool (SKF, NTN, NSK)</summary><label class="fl" style="max-width:420px;margin:10px 0">Series <select id="catf"></select></label><p style="font-size:14px;color:var(--mute)">* SKF capped speeds are the open limiting speed × 0.78 (2Z) or × 0.47 (2RSH). NTN and NSK speeds are their grease limiting speeds for open or shielded (ZZ) and contact-sealed (NTN LLU, NSK DDU) bearings; they publish no reference speed or fatigue load limit (–). NTN ratings are converted from lbf. n/a: that variant is not listed.</p><div class="scroll"><table id="cat"></table></div></details>
-  <p class="src">Page version 2026-12-17.6. Sources: SKF product tables for single row deep groove ball (60, 62, 63) and cylindrical roller (NU 2, NU 3 ECP) bearings (<a href="https://www.skf.com/group/products/rolling-bearings/ball-bearings/deep-groove-ball-bearings">skf.com</a>); NTN Electric Motor Handbook (NTN Americas, 2024), 6200 and 6300 series capacity tables; NSK Rolling Bearings catalogue E1103, Part C bearing tables (<a href="https://www.nsk.com">nsk.com</a>); SKF capped-bearing speed ratings and minimum-load factors; ISO 281 rating life; ISO 21940-11 balance grades; API 541 separation margin; SKF wave-spring preload guidance for electric motors; Shigley's shaft design (DE-Goodman, Marin factors); Palmgren rolling-bearing stiffness; EN 10088-3 (SS 420), ASTM B211M and ASM data (aluminium 7075-T6), IS 2062 (mild steel E250).</p>
+  <p class="src">Page version 2026-12-18.1. Sources: SKF product tables for single row deep groove ball (60, 62, 63) and cylindrical roller (NU 2, NU 3 ECP) bearings (<a href="https://www.skf.com/group/products/rolling-bearings/ball-bearings/deep-groove-ball-bearings">skf.com</a>); NTN Electric Motor Handbook (NTN Americas, 2024), 6200 and 6300 series capacity tables; NSK Rolling Bearings catalogue E1103, Part C bearing tables (<a href="https://www.nsk.com">nsk.com</a>); SKF capped-bearing speed ratings and minimum-load factors; ISO 281 rating life; ISO 21940-11 balance grades; API 541 separation margin; SKF wave-spring preload guidance for electric motors; Shigley's shaft design (DE-Goodman, Marin factors); Palmgren rolling-bearing stiffness; EN 10088-3 (SS 420), ASTM B211M and ASM data (aluminium 7075-T6), IS 2062 (mild steel E250).</p>
 </div></section>
 
-<script src="engine.js?v=2026-12-17.6"></script>
-<script src="report.js?v=2026-12-17.6"></script>
+<script src="engine.js?v=2026-12-18.1"></script>
+<script src="report.js?v=2026-12-18.1"></script>
 <script>
 {
 const $ = id => document.getElementById(id);
@@ -377,7 +377,7 @@ function load() {
 
 /* ---------- worker ---------- */
 let worker = null, busy = false, last = null;
-try { worker = new Worker('engine.js?v=2026-12-17.6'); } catch (e) { worker = null; }
+try { worker = new Worker('engine.js?v=2026-12-18.1'); } catch (e) { worker = null; }
 function calc() {
   const inp = readInputs();
   const bad = !(inp.d >= 0.01 && inp.d <= 130) ? 'Diameter must be 0.01–130 mm.' : !(inp.L >= 10 && inp.L <= 3000) ? 'Length must be 10–3000 mm.' : inp.mr != null && !(inp.mr >= 0) ? 'Core mass must be zero or more.' : !(inp.N >= 100 && inp.N <= 9000) ? 'Speed must be 100–9000 r/min.' : inp.Fc != null && !(inp.Fc >= 0 && inp.Fc <= 1e6) ? 'Load on coupling must be 0–1,000,000 N.' : '';
@@ -464,7 +464,7 @@ function renderChecks(m, r) {
   const sl = Math.max(...r.bearings.map(b => b.th / (b.chosen ? b.chosen.thAllow : 1e-3)));
   const rows = [
     ['First critical speed', m.Nreq / r.Nc1, `${fmt(r.Nc1)} vs ≥ ${fmt(m.Nreq)} r/min`],
-    ['Rotor deflection at air gap', r.yCore / m.yAllow, `${fmt(r.yCore, 1)} vs ${fmt(m.yAllow, 0)} µm`],
+    m.yAllow > 0 ? ['Rotor deflection at air gap', r.yCore / m.yAllow, `${fmt(r.yCore, 1)} vs ${fmt(m.yAllow, 0)} µm`] : ['Rotor deflection at air gap', null, 'not applicable: no rotor core'],
     ['Bearing misalignment', sl, `${fmt(Math.max(...r.bearings.map(b => b.th)) * 1e3, 3)} mrad max`],
     ['Shaft fatigue and yield', m.inp.SFt / Math.min(r.SFmin, r.SYmin), `SF ${fmt(Math.min(r.SFmin, r.SYmin), 1)} vs ≥ ${m.inp.SFt}`],
     ['Bearing life (shortest)', minL ? m.inp.life / minL : 9, `${fmt(minL)} vs ≥ ${fmt(m.inp.life)} h`],
@@ -473,8 +473,8 @@ function renderChecks(m, r) {
   ];
   $('chkH').textContent = r.feasible ? 'Every check passes, with the margins below' : 'Some checks fail: the red bars show which';
   $('bars').innerHTML = rows.map(([k, u, t]) => {
-    const pct = u * 100, ok = u <= 1 + 1e-9;
-    return `<div class="bar"><div>${k}<span class="tag ${ok ? 'ok' : 'no'}">${ok ? 'pass' : 'fail'}</span></div><div class="tr" aria-label="${fmt(pct)} percent of limit"><i class="${ok ? '' : 'over'}" style="width:${Math.min(100, Math.max(1, pct))}%"></i></div><div class="val">${fmt(pct)} % · ${t}</div></div>`;
+    const na = u == null, pct = na ? 0 : u * 100, ok = na || u <= 1 + 1e-9;
+    return `<div class="bar"><div>${k}<span class="tag ${ok ? 'ok' : 'no'}">${na ? 'n/a' : ok ? 'pass' : 'fail'}</span></div><div class="tr" aria-label="${fmt(pct)} percent of limit"><i class="${ok ? '' : 'over'}" style="width:${Math.min(100, Math.max(1, pct))}%"></i></div><div class="val">${fmt(pct)} % · ${t}</div></div>`;
   }).join('');
   const D = [
     ['Rotor core mass', fmt(m.mr, 1) + ' kg' + (m.mrGiven ? ' (entered)' : ' (estimated)')], ['Core outside diameter', fmt(m.Dr) + ' mm' + (m.mrGiven && !m.DrGiven ? ' (from mass)' : '')],
